@@ -228,9 +228,15 @@ class VoiceImeService : InputMethodService() {
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
 
-        speechRecognizer = recognizer
-        updateUiState(VoiceState.LISTENING)
-        recognizer.startListening(intent)
+        try {
+            speechRecognizer = recognizer
+            updateUiState(VoiceState.LISTENING)
+            recognizer.startListening(intent)
+        } catch (_: Exception) {
+            stopAndReleaseRecognizer()
+            updateUiState(VoiceState.IDLE)
+            tvStatus?.text = getString(R.string.status_speech_unavailable)
+        }
     }
 
     private fun stopDictationManually() {

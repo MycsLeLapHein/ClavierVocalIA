@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
@@ -128,12 +129,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateImeEnabledStatus() {
-        val enabledImes = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_INPUT_METHODS
-        ).orEmpty()
+        val isEnabled = try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.enabledInputMethodList?.any { it.packageName == packageName } == true
+        } catch (_: Exception) {
+            false
+        }
 
-        val isEnabled = enabledImes.contains(packageName)
         if (isEnabled) {
             tvImeStatus.text = getString(R.string.ime_status_enabled)
             tvImeStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
@@ -160,9 +162,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun handlePasteOrSaveKey() {
         val currentFieldValue = etApiKey.text?.toString()?.trim().orEmpty()
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clipText = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
-            ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        val clipText = try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
 
         val keyToSave = when {
             currentFieldValue.isEmpty() && clipText.isNotEmpty() -> {
