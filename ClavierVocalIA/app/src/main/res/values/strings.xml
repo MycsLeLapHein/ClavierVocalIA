@@ -5,8 +5,9 @@
     <string name="subtype_fr_FR">Français (Dictée IA)</string>
 
     <!-- États du clavier vocal -->
-    <string name="status_idle">Appuyez pour parler</string>
-    <string name="status_listening">Écoute en cours...</string>
+    <string name="status_idle">Maintenez pour parler</string>
+    <string name="status_listening">Écoute en cours... appuyez pour finir</string>
+    <string name="status_listening_hold">Écoute en cours... relâchez pour finir</string>
     <string name="status_processing">Mise en forme IA...</string>
     <string name="status_permission_needed">Micro non autorisé — ouvrez ClavierVocalIA</string>
     <string name="status_speech_unavailable">Reconnaissance vocale indisponible</string>

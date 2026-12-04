@@ -12,9 +12,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -51,6 +53,9 @@ class VoiceImeService : InputMethodService() {
     private val dictatedSegments = mutableListOf<String>()
     private var lastPartialText: String = ""
     private var isUserDictating: Boolean = false
+    private var isHoldingMic: Boolean = false
+    private var micPressDownTimeMs: Long = 0L
+    private var startedOnCurrentPress: Boolean = false
     private var consecutiveSilentCycles: Int = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -61,6 +66,10 @@ class VoiceImeService : InputMethodService() {
         if (isUserDictating && voiceState == VoiceState.LISTENING) {
             launchSpeechSession()
         }
+    }
+
+    private val delayedStopRunnable = Runnable {
+        executeStopDictation()
     }
 
     private val stopSafetyRunnable = Runnable {
@@ -96,11 +105,48 @@ class VoiceImeService : InputMethodService() {
         btnEnter = rootView.findViewById(R.id.btnEnter)
         btnSwitchKeyboard = rootView.findViewById(R.id.btnSwitchKeyboard)
 
-        btnMic?.setOnClickListener {
-            when (voiceState) {
-                VoiceState.IDLE -> startDictation()
-                VoiceState.LISTENING -> stopDictationManually()
-                VoiceState.PROCESSING -> Unit
+        // Push-to-Talk : maintenez appuyé pour parler et relâchez pour valider.
+        // Un appui court (< 350 ms) fonctionne aussi en mode mains libres (rappuyez pour arrêter).
+        btnMic?.setOnTouchListener { view, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (voiceState == VoiceState.PROCESSING) return@setOnTouchListener true
+                    view.isPressed = true
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    micPressDownTimeMs = SystemClock.elapsedRealtime()
+
+                    if (voiceState == VoiceState.IDLE) {
+                        isHoldingMic = true
+                        startedOnCurrentPress = true
+                        startDictation()
+                    } else if (voiceState == VoiceState.LISTENING) {
+                        // L'utilisateur était en mode appui court et rappuie pour arrêter
+                        startedOnCurrentPress = false
+                        isHoldingMic = false
+                        stopDictationManually(withTailDelay = false)
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+                    if (startedOnCurrentPress && voiceState == VoiceState.LISTENING) {
+                        val heldDurationMs = SystemClock.elapsedRealtime() - micPressDownTimeMs
+                        isHoldingMic = false
+                        if (heldDurationMs >= HOLD_THRESHOLD_MS) {
+                            // Mode Push-to-Talk : relâchement = fin de dictée immédiate
+                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            stopDictationManually(withTailDelay = true)
+                        } else {
+                            // Appui court : reste en écoute mains libres jusqu'au prochain appui
+                            tvStatus?.text = getString(R.string.status_listening)
+                        }
+                    }
+                    startedOnCurrentPress = false
+                    true
+                }
+
+                else -> false
             }
         }
 
@@ -153,11 +199,14 @@ class VoiceImeService : InputMethodService() {
 
     private fun cancelAllDictationWork() {
         isUserDictating = false
+        isHoldingMic = false
+        startedOnCurrentPress = false
         consecutiveSilentCycles = 0
         dictatedSegments.clear()
         lastPartialText = ""
         mainHandler.removeCallbacks(backspaceRepeatRunnable)
         mainHandler.removeCallbacks(restartListeningRunnable)
+        mainHandler.removeCallbacks(delayedStopRunnable)
         mainHandler.removeCallbacks(stopSafetyRunnable)
         activeFormatJob?.cancel()
         activeFormatJob = null
@@ -166,16 +215,24 @@ class VoiceImeService : InputMethodService() {
 
     private fun startDictation() {
         if (!hasRecordAudioPermission()) {
+            isHoldingMic = false
+            startedOnCurrentPress = false
             tvStatus?.text = getString(R.string.status_permission_needed)
             return
         }
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            isHoldingMic = false
+            startedOnCurrentPress = false
             tvStatus?.text = getString(R.string.status_speech_unavailable)
             return
         }
 
+        val keepHold = isHoldingMic
+        val keepStarted = startedOnCurrentPress
         cancelAllDictationWork()
+        isHoldingMic = keepHold
+        startedOnCurrentPress = keepStarted
         isUserDictating = true
         consecutiveSilentCycles = 0
         updateUiState(VoiceState.LISTENING)
@@ -190,6 +247,7 @@ class VoiceImeService : InputMethodService() {
             SpeechRecognizer.createSpeechRecognizer(this)
         } catch (_: Exception) {
             isUserDictating = false
+            isHoldingMic = false
             updateUiState(VoiceState.IDLE)
             tvStatus?.text = getString(R.string.status_speech_unavailable)
             return
@@ -213,9 +271,7 @@ class VoiceImeService : InputMethodService() {
 
             override fun onBufferReceived(buffer: ByteArray?) = Unit
 
-            override fun onEndOfSpeech() {
-                // On reste en mode écoute continue tant que l'utilisateur n'a pas arrêté
-            }
+            override fun onEndOfSpeech() = Unit
 
             override fun onError(error: Int) {
                 mainHandler.removeCallbacks(stopSafetyRunnable)
@@ -234,27 +290,33 @@ class VoiceImeService : InputMethodService() {
                 when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH,
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        consecutiveSilentCycles++
-                        if (dictatedSegments.isNotEmpty() && consecutiveSilentCycles >= MAX_SILENT_CYCLES_AFTER_TEXT) {
-                            // Silence prolongé après la phrase : validation automatique
-                            isUserDictating = false
-                            finishAndFormatAll()
-                        } else if (dictatedSegments.isEmpty() && consecutiveSilentCycles >= MAX_SILENT_CYCLES_EMPTY) {
-                            isUserDictating = false
-                            updateUiState(VoiceState.IDLE)
-                        } else {
-                            // Pause naturelle : reprise fluide de l'écoute
+                        if (isHoldingMic) {
+                            // Tant que le doigt est maintenu sur le micro, on ne coupe JAMAIS
                             mainHandler.removeCallbacks(restartListeningRunnable)
                             mainHandler.postDelayed(restartListeningRunnable, RESTART_DELAY_MS)
+                        } else {
+                            consecutiveSilentCycles++
+                            if (dictatedSegments.isNotEmpty() && consecutiveSilentCycles >= MAX_SILENT_CYCLES_AFTER_TEXT) {
+                                isUserDictating = false
+                                finishAndFormatAll()
+                            } else if (dictatedSegments.isEmpty() && consecutiveSilentCycles >= MAX_SILENT_CYCLES_EMPTY) {
+                                isUserDictating = false
+                                updateUiState(VoiceState.IDLE)
+                            } else {
+                                mainHandler.removeCallbacks(restartListeningRunnable)
+                                mainHandler.postDelayed(restartListeningRunnable, RESTART_DELAY_MS)
+                            }
                         }
                     }
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         isUserDictating = false
+                        isHoldingMic = false
                         updateUiState(VoiceState.IDLE)
                         tvStatus?.text = getString(R.string.status_permission_needed)
                     }
                     SpeechRecognizer.ERROR_AUDIO -> {
                         isUserDictating = false
+                        isHoldingMic = false
                         if (dictatedSegments.isNotEmpty()) {
                             finishAndFormatAll()
                         } else {
@@ -263,7 +325,10 @@ class VoiceImeService : InputMethodService() {
                         }
                     }
                     else -> {
-                        if (dictatedSegments.isNotEmpty()) {
+                        if (isHoldingMic) {
+                            mainHandler.removeCallbacks(restartListeningRunnable)
+                            mainHandler.postDelayed(restartListeningRunnable, RESTART_DELAY_MS)
+                        } else if (dictatedSegments.isNotEmpty()) {
                             isUserDictating = false
                             finishAndFormatAll()
                         } else {
@@ -288,7 +353,7 @@ class VoiceImeService : InputMethodService() {
                 stopAndReleaseRecognizer()
 
                 if (isUserDictating) {
-                    // Relance immédiatement l'écoute pour permettre des pauses sans coupure
+                    // Relance immédiatement l'écoute tant que le doigt est maintenu ou la session active
                     mainHandler.removeCallbacks(restartListeningRunnable)
                     mainHandler.postDelayed(restartListeningRunnable, RESTART_DELAY_MS)
                 } else {
@@ -321,10 +386,9 @@ class VoiceImeService : InputMethodService() {
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            // Délais de silence allongés pour éviter les coupures pendant une respiration
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3500L)
-            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 8000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 4000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10000L)
         }
 
         try {
@@ -334,22 +398,35 @@ class VoiceImeService : InputMethodService() {
             stopAndReleaseRecognizer()
             if (dictatedSegments.isNotEmpty()) {
                 isUserDictating = false
+                isHoldingMic = false
                 finishAndFormatAll()
             } else {
                 isUserDictating = false
+                isHoldingMic = false
                 updateUiState(VoiceState.IDLE)
                 tvStatus?.text = getString(R.string.status_speech_unavailable)
             }
         }
     }
 
-    private fun stopDictationManually() {
+    private fun stopDictationManually(withTailDelay: Boolean) {
         isUserDictating = false
+        isHoldingMic = false
         mainHandler.removeCallbacks(restartListeningRunnable)
+        mainHandler.removeCallbacks(delayedStopRunnable)
+        updateUiState(VoiceState.PROCESSING)
 
+        if (withTailDelay && speechRecognizer != null) {
+            // Petit délai de 220 ms pour ne pas couper la toute dernière syllabe au relâchement
+            mainHandler.postDelayed(delayedStopRunnable, RELEASE_TAIL_DELAY_MS)
+        } else {
+            executeStopDictation()
+        }
+    }
+
+    private fun executeStopDictation() {
         val recognizer = speechRecognizer
         if (recognizer != null) {
-            updateUiState(VoiceState.PROCESSING)
             mainHandler.removeCallbacks(stopSafetyRunnable)
             mainHandler.postDelayed(stopSafetyRunnable, STOP_SAFETY_TIMEOUT_MS)
             try {
@@ -366,6 +443,7 @@ class VoiceImeService : InputMethodService() {
 
     private fun finishAndFormatAll() {
         mainHandler.removeCallbacks(restartListeningRunnable)
+        mainHandler.removeCallbacks(delayedStopRunnable)
         mainHandler.removeCallbacks(stopSafetyRunnable)
 
         if (lastPartialText.isNotBlank()) {
@@ -460,7 +538,11 @@ class VoiceImeService : InputMethodService() {
                 btnMic?.isEnabled = true
             }
             VoiceState.LISTENING -> {
-                tvStatus?.text = getString(R.string.status_listening)
+                tvStatus?.text = if (isHoldingMic) {
+                    getString(R.string.status_listening_hold)
+                } else {
+                    getString(R.string.status_listening)
+                }
                 tvStatus?.setTextColor(ContextCompat.getColor(this, R.color.gboard_accent))
                 btnMic?.setBackgroundResource(R.drawable.bg_mic_listening)
                 btnMic?.setColorFilter(ContextCompat.getColor(this, R.color.gboard_bg))
@@ -506,10 +588,12 @@ class VoiceImeService : InputMethodService() {
     }
 
     companion object {
+        private const val HOLD_THRESHOLD_MS = 350L
+        private const val RELEASE_TAIL_DELAY_MS = 220L
         private const val BACKSPACE_INITIAL_DELAY_MS = 400L
         private const val BACKSPACE_REPEAT_INTERVAL_MS = 65L
-        private const val RESTART_DELAY_MS = 120L
-        private const val STOP_SAFETY_TIMEOUT_MS = 1200L
+        private const val RESTART_DELAY_MS = 100L
+        private const val STOP_SAFETY_TIMEOUT_MS = 1400L
         private const val MAX_SILENT_CYCLES_AFTER_TEXT = 2
         private const val MAX_SILENT_CYCLES_EMPTY = 2
     }
