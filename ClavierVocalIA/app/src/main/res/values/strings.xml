@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClavierVocalIA</string>
+    <string name="ime_name">ClavierVocalIA</string>
+    <string name="subtype_fr_FR">Français (Dictée IA)</string>
+
+    <!-- États du clavier vocal -->
+    <string name="status_idle">Appuyez pour parler</string>
+    <string name="status_listening">Écoute en cours...</string>
+    <string name="status_processing">Mise en forme IA...</string>
+    <string name="status_permission_needed">Micro non autorisé — ouvrez ClavierVocalIA</string>
+    <string name="status_speech_unavailable">Reconnaissance vocale indisponible</string>
+    <string name="status_mic_busy">Microphone occupé, réessayez</string>
+
+    <!-- Accessibilité clavier -->
+    <string name="cd_mic">Démarrer ou arrêter la dictée vocale</string>
+    <string name="cd_backspace">Effacer le caractère précédent</string>
+    <string name="cd_enter">Retour à la ligne</string>
+    <string name="cd_switch_keyboard">Basculer vers Gboard</string>
+
+    <!-- Écran de configuration (MainActivity) -->
+    <string name="setup_subtitle">Clavier vocal secondaire léger avec mise en forme SMS par Gemini 2.5 Flash.</string>
+
+    <string name="step1_title">1. Autorisation Microphone</string>
+    <string name="mic_status_granted">Statut : Microphone autorisé</string>
+    <string name="mic_status_missing">Statut : Autorisation requise pour la dictée</string>
+    <string name="btn_mic_request">Autoriser le microphone</string>
+    <string name="btn_mic_granted">Microphone autorisé</string>
+
+    <string name="step2_title">2. Clé API Google Gemini</string>
+    <string name="step2_hint">Collez votre clé créée gratuitement sur aistudio.google.com</string>
+    <string name="api_key_placeholder">AIzaSy...</string>
+    <string name="btn_show">Afficher</string>
+    <string name="btn_hide">Masquer</string>
+    <string name="btn_paste_save">Coller / Enregistrer</string>
+    <string name="btn_test_key">Tester la clé</string>
+    <string name="api_status_none">Aucune clé enregistrée (en cas d\'absence, le texte brut sera inséré).</string>
+    <string name="api_status_saved">Clé API enregistrée dans les préférences de l\'application.</string>
+    <string name="api_status_empty">Le champ et le presse-papiers sont vides. Copiez d\'abord votre clé API.</string>
+    <string name="api_status_testing">Test de connexion à Gemini 2.5 Flash en cours...</string>
+
+    <string name="step3_title">3. Activer le clavier Android</string>
+    <string name="ime_status_enabled">Statut : ClavierVocalIA activé dans Android</string>
+    <string name="ime_status_disabled">Statut : Non encore activé dans les paramètres système</string>
+    <string name="btn_open_ime_settings">Ouvrir les réglages clavier Android</string>
+
+    <string name="step4_title">4. Zone de test rapide</string>
+    <string name="test_box_hint">Touchez ici puis basculez sur ClavierVocalIA pour tester la dictée...</string>
+</resources>

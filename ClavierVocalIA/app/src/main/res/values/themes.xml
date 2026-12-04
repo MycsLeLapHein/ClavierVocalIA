@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ClavierVocalIA" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/gboard_accent</item>
+        <item name="colorOnPrimary">@color/gboard_accent_on</item>
+        <item name="android:colorBackground">@color/gboard_bg</item>
+        <item name="colorSurface">@color/gboard_surface</item>
+        <item name="colorOnSurface">@color/gboard_text_primary</item>
+        <item name="android:statusBarColor">@color/gboard_bg</item>
+        <item name="android:navigationBarColor">@color/gboard_bg</item>
+    </style>
+</resources>

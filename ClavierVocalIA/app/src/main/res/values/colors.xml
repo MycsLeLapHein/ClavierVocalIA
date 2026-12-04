@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gboard_bg">#1E1F20</color>
+    <color name="gboard_surface">#262729</color>
+    <color name="gboard_key">#2D2E30</color>
+    <color name="gboard_key_pressed">#3C4043</color>
+    <color name="gboard_accent">#A8C7FA</color>
+    <color name="gboard_accent_on">#062E6F</color>
+    <color name="gboard_text_primary">#E3E3E3</color>
+    <color name="gboard_text_secondary">#9AA0A6</color>
+    <color name="gboard_divider">#333538</color>
+    <color name="status_ok">#81C995</color>
+    <color name="status_warn">#FDD663</color>
+    <color name="status_error">#F28B82</color>
+</resources>

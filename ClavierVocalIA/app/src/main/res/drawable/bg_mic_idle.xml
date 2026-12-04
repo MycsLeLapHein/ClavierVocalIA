@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/gboard_key_pressed">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/gboard_key" />
+            <stroke
+                android:width="2dp"
+                android:color="@color/gboard_accent" />
+        </shape>
+    </item>
+</ripple>

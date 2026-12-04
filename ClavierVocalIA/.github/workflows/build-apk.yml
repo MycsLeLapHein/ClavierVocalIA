@@ -1,0 +1,52 @@
+name: Compiler ClavierVocalIA (APK Debug)
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Compilation APK Android (Debug)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code source
+        uses: actions/checkout@v4
+
+      - name: Installer Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurer Gradle 8.7 et le cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Préparer Gradle et compiler l'APK Debug
+        run: |
+          if [ -f "ClavierVocalIA/settings.gradle.kts" ]; then
+            PROJECT_DIR="ClavierVocalIA"
+          else
+            PROJECT_DIR="."
+          fi
+          cd "$PROJECT_DIR"
+          if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
+            echo "Génération automatique du wrapper Gradle 8.7..."
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk"
+
+      - name: Publier l'APK dans les Artifacts GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClavierVocalIA-debug-apk
+          path: ClavierVocalIA-debug.apk
+          if-no-files-found: error
+          retention-days: 30

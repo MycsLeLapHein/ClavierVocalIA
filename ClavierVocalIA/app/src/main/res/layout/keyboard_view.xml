@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="248dp"
+    android:background="@color/gboard_bg"
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
+
+    <!-- Indicateur d'état clair au-dessus du micro -->
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/status_idle"
+        android:textColor="@color/gboard_text_secondary"
+        android:textSize="14sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Grand bouton central Micro -->
+    <ImageButton
+        android:id="@+id/btnMic"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:background="@drawable/bg_mic_idle"
+        android:contentDescription="@string/cd_mic"
+        android:padding="26dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_mic"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvStatus"
+        android:tint="@color/gboard_accent" />
+
+    <!-- Touche Effacer (⌫) à droite en haut -->
+    <ImageButton
+        android:id="@+id/btnBackspace"
+        android:layout_width="58dp"
+        android:layout_height="52dp"
+        android:layout_marginTop="24dp"
+        android:background="@drawable/bg_key_dark"
+        android:contentDescription="@string/cd_backspace"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_backspace"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvStatus"
+        android:tint="@color/gboard_text_primary" />
+
+    <!-- Touche Retour à la ligne (↵) à droite en bas -->
+    <ImageButton
+        android:id="@+id/btnEnter"
+        android:layout_width="58dp"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_key_dark"
+        android:contentDescription="@string/cd_enter"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_enter"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:tint="@color/gboard_accent" />
+
+    <!-- Touche Basculer vers Gboard (⌨️) en bas à gauche -->
+    <ImageButton
+        android:id="@+id/btnSwitchKeyboard"
+        android:layout_width="58dp"
+        android:layout_height="52dp"
+        android:background="@drawable/bg_key_dark"
+        android:contentDescription="@string/cd_switch_keyboard"
+        android:padding="14dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_keyboard_switch"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        android:tint="@color/gboard_text_primary" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,6 @@
+{
+  "name": "ClavierVocalIA — Studio Android",
+  "description": "Projet Android natif complet en Kotlin pour dictée vocale SMS corrigée par Gemini 2.5 Flash, prêt pour GitHub Actions, avec simulateur interactif et guide d'installation.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
