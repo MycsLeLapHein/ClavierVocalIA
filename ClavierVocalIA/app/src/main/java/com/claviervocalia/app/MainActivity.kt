@@ -8,8 +8,10 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
+import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,10 +20,20 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.launch
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: PrefsManager
+
+    private lateinit var tvVersionLabel: TextView
+    private lateinit var tvUpdateStatus: TextView
+    private lateinit var btnCheckUpdate: MaterialButton
+    private lateinit var btnToggleGithubOptions: MaterialButton
+    private lateinit var layoutGithubOptions: LinearLayout
+    private lateinit var etGithubRepo: EditText
+    private lateinit var etGithubToken: EditText
+    private lateinit var btnSaveGithub: MaterialButton
 
     private lateinit var tvMicStatus: TextView
     private lateinit var btnRequestMic: MaterialButton
@@ -36,6 +48,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnOpenImeSettings: MaterialButton
 
     private var isKeyVisible = false
+    private var isUpdating = false
+    private var pendingApkFile: File? = null
 
     private val requestAudioPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
@@ -57,6 +71,15 @@ class MainActivity : AppCompatActivity() {
 
         prefs = PrefsManager(this)
 
+        tvVersionLabel = findViewById(R.id.tvVersionLabel)
+        tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        btnToggleGithubOptions = findViewById(R.id.btnToggleGithubOptions)
+        layoutGithubOptions = findViewById(R.id.layoutGithubOptions)
+        etGithubRepo = findViewById(R.id.etGithubRepo)
+        etGithubToken = findViewById(R.id.etGithubToken)
+        btnSaveGithub = findViewById(R.id.btnSaveGithub)
+
         tvMicStatus = findViewById(R.id.tvMicStatus)
         btnRequestMic = findViewById(R.id.btnRequestMic)
 
@@ -69,11 +92,38 @@ class MainActivity : AppCompatActivity() {
         tvImeStatus = findViewById(R.id.tvImeStatus)
         btnOpenImeSettings = findViewById(R.id.btnOpenImeSettings)
 
+        val (currentVersion, currentCode) = AppUpdater.getCurrentVersionInfo(this)
+        tvVersionLabel.text = "Mises à jour · v$currentVersion (build $currentCode)"
+
+        etGithubRepo.setText(prefs.getGithubRepo())
+        etGithubToken.setText(prefs.getGithubToken())
+
         val savedKey = prefs.getApiKey()
         if (savedKey.isNotEmpty()) {
             etApiKey.setText(savedKey)
             tvApiStatus.text = getString(R.string.api_status_saved)
             tvApiStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
+        }
+
+        btnToggleGithubOptions.setOnClickListener {
+            layoutGithubOptions.visibility =
+                if (layoutGithubOptions.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+
+        btnSaveGithub.setOnClickListener {
+            val repo = etGithubRepo.text?.toString()?.trim().orEmpty()
+            val token = etGithubToken.text?.toString()?.trim().orEmpty()
+            if (repo.isNotEmpty()) {
+                prefs.saveGithubRepo(repo)
+            }
+            prefs.saveGithubToken(token)
+            layoutGithubOptions.visibility = View.GONE
+            Toast.makeText(this, "Paramètres GitHub enregistrés.", Toast.LENGTH_SHORT).show()
+            checkAndInstallUpdateAutomatically()
+        }
+
+        btnCheckUpdate.setOnClickListener {
+            checkAndInstallUpdateAutomatically()
         }
 
         btnRequestMic.setOnClickListener {
@@ -97,14 +147,122 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnOpenImeSettings.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            try {
+                startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(
+                    this,
+                    "Ouvrez Paramètres → Langues et saisie → Clavier.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
+
+        // Vérification et téléchargement automatique dès l'ouverture de l'app
+        checkAndInstallUpdateAutomatically()
     }
 
     override fun onResume() {
         super.onResume()
         updateMicPermissionStatus()
         updateImeEnabledStatus()
+
+        // Si l'utilisateur revient juste après avoir autorisé "Sources inconnues", lancer l'installation
+        val apkToInstall = pendingApkFile
+        if (apkToInstall != null && apkToInstall.exists() && AppUpdater.canInstallPackages(this)) {
+            pendingApkFile = null
+            tvUpdateStatus.text = "Installation de la mise à jour en cours..."
+            tvUpdateStatus.setTextColor(ContextCompat.getColor(this, R.color.gboard_accent))
+            try {
+                AppUpdater.launchApkInstaller(this, apkToInstall)
+            } catch (e: Exception) {
+                tvUpdateStatus.text = "Impossible d'ouvrir l'installeur : ${e.localizedMessage}"
+                tvUpdateStatus.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+            }
+        }
+    }
+
+    private fun checkAndInstallUpdateAutomatically() {
+        if (isUpdating) return
+        isUpdating = true
+        btnCheckUpdate.isEnabled = false
+        tvUpdateStatus.text = getString(R.string.update_checking)
+        tvUpdateStatus.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
+
+        val repo = prefs.getGithubRepo()
+        val token = prefs.getGithubToken()
+
+        lifecycleScope.launch {
+            try {
+                when (val result = AppUpdater.checkForUpdate(this@MainActivity, repo, token)) {
+                    is AppUpdater.CheckResult.UpToDate -> {
+                        tvUpdateStatus.text =
+                            "Application à jour (v${result.currentVersion}, build ${result.currentCode})."
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this@MainActivity, R.color.status_ok)
+                        )
+                    }
+
+                    is AppUpdater.CheckResult.UpdateAvailable -> {
+                        tvUpdateStatus.text =
+                            "Nouvelle version v${result.versionName} trouvée : téléchargement automatique..."
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this@MainActivity, R.color.gboard_accent)
+                        )
+
+                        val apkFile = AppUpdater.downloadApk(
+                            context = this@MainActivity,
+                            downloadUrl = result.downloadUrl,
+                            githubToken = token,
+                            useApiAssetHeader = result.useApiAssetHeader
+                        ) { percent ->
+                            tvUpdateStatus.text =
+                                "Téléchargement de v${result.versionName} : $percent %..."
+                        }
+
+                        if (!AppUpdater.canInstallPackages(this@MainActivity)) {
+                            pendingApkFile = apkFile
+                            tvUpdateStatus.text =
+                                "Mise à jour téléchargée. Autorisez « Installer des applis inconnues » pour ClavierVocalIA puis revenez ici."
+                            tvUpdateStatus.setTextColor(
+                                ContextCompat.getColor(this@MainActivity, R.color.status_warn)
+                            )
+                            AppUpdater.openInstallPermissionSettings(this@MainActivity)
+                        } else {
+                            tvUpdateStatus.text =
+                                "v${result.versionName} téléchargée — ouverture de la mise à jour..."
+                            tvUpdateStatus.setTextColor(
+                                ContextCompat.getColor(this@MainActivity, R.color.status_ok)
+                            )
+                            AppUpdater.launchApkInstaller(this@MainActivity, apkFile)
+                        }
+                    }
+
+                    is AppUpdater.CheckResult.NeedsRepoSetup -> {
+                        tvUpdateStatus.text = result.message
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this@MainActivity, R.color.status_warn)
+                        )
+                    }
+
+                    is AppUpdater.CheckResult.Error -> {
+                        tvUpdateStatus.text = result.message
+                        tvUpdateStatus.setTextColor(
+                            ContextCompat.getColor(this@MainActivity, R.color.gboard_text_secondary)
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                tvUpdateStatus.text =
+                    "Erreur mise à jour : ${e.localizedMessage ?: "téléchargement interrompu"}"
+                tvUpdateStatus.setTextColor(
+                    ContextCompat.getColor(this@MainActivity, R.color.status_error)
+                )
+            } finally {
+                isUpdating = false
+                btnCheckUpdate.isEnabled = true
+            }
+        }
     }
 
     private fun hasRecordAudioPermission(): Boolean {

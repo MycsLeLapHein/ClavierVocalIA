@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -28,6 +28,7 @@ jobs:
           gradle-version: "8.7"
 
       - name: Préparer Gradle et compiler l'APK Debug
+        id: build_apk
         run: |
           if [ -f "ClavierVocalIA/settings.gradle.kts" ]; then
             PROJECT_DIR="ClavierVocalIA"
@@ -36,12 +37,31 @@ jobs:
           fi
           cd "$PROJECT_DIR"
           if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-            echo "Génération automatique du wrapper Gradle 8.7..."
             gradle wrapper --gradle-version 8.7 --distribution-type bin
           fi
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
+
+          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]//g')
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_code=${VERSION_CODE:-1}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME:-1.0.0}" >> "$GITHUB_OUTPUT"
+
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk"
+
+      - name: Publier la Release GitHub (mise à jour auto dans l'app)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.build_apk.outputs.version_name }}-b${{ steps.build_apk.outputs.version_code }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk" --clobber
+          else
+            gh release create "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk" \
+              --title "ClavierVocalIA v${{ steps.build_apk.outputs.version_name }} (build ${{ steps.build_apk.outputs.version_code }})" \
+              --notes "APK signé de façon stable pour mise à jour automatique sans désinstallation." \
+              --latest
+          fi
 
       - name: Publier l'APK dans les Artifacts GitHub
         uses: actions/upload-artifact@v4

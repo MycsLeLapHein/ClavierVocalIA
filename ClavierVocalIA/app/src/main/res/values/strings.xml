@@ -46,4 +46,13 @@
 
     <string name="step4_title">4. Zone de test rapide</string>
     <string name="test_box_hint">Touchez ici puis basculez sur ClavierVocalIA pour tester la dictée...</string>
+
+    <!-- Mises à jour automatiques -->
+    <string name="update_title">Mises à jour automatiques</string>
+    <string name="update_checking">Vérification d\'une nouvelle version sur GitHub...</string>
+    <string name="btn_check_update">Vérifier maintenant</string>
+    <string name="btn_toggle_github_options">Options dépôt</string>
+    <string name="github_repo_hint">Dépôt GitHub (ex : MycsLeLapHein/ClavierVocalIA)</string>
+    <string name="github_token_hint">Token GitHub optionnel (uniquement si dépôt privé)</string>
+    <string name="btn_save_github">Enregistrer</string>
 </resources>

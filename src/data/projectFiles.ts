@@ -14,9 +14,11 @@ import proguardRules from '../../ClavierVocalIA/app/proguard-rules.pro?raw';
 import androidManifest from '../../ClavierVocalIA/app/src/main/AndroidManifest.xml?raw';
 import prefsManagerKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/PrefsManager.kt?raw';
 import geminiFormatterKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/GeminiFormatter.kt?raw';
+import appUpdaterKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/AppUpdater.kt?raw';
 import mainActivityKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/MainActivity.kt?raw';
 import voiceImeServiceKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/VoiceImeService.kt?raw';
 import methodXml from '../../ClavierVocalIA/app/src/main/res/xml/method.xml?raw';
+import filePathsXml from '../../ClavierVocalIA/app/src/main/res/xml/file_paths.xml?raw';
 import activityMainXml from '../../ClavierVocalIA/app/src/main/res/layout/activity_main.xml?raw';
 import keyboardViewXml from '../../ClavierVocalIA/app/src/main/res/layout/keyboard_view.xml?raw';
 import colorsXml from '../../ClavierVocalIA/app/src/main/res/values/colors.xml?raw';
@@ -88,24 +90,31 @@ export const PROJECT_FILES: ProjectFile[] = [
     content: geminiFormatterKt,
   },
   {
+    path: 'app/src/main/java/com/claviervocalia/app/AppUpdater.kt',
+    category: 'kotlin',
+    language: 'Kotlin',
+    summary: 'Vérification automatique des GitHub Releases, téléchargement avec progression et installation APK via FileProvider.',
+    content: appUpdaterKt,
+  },
+  {
     path: 'app/src/main/java/com/claviervocalia/app/MainActivity.kt',
     category: 'kotlin',
     language: 'Kotlin',
-    summary: 'Écran de configuration français : micro, clé API (coller/enregistrer/tester) et réglages clavier.',
+    summary: 'Écran de configuration français : mise à jour auto, micro, clé API et réglages clavier.',
     content: mainActivityKt,
   },
   {
     path: 'app/src/main/java/com/claviervocalia/app/PrefsManager.kt',
     category: 'kotlin',
     language: 'Kotlin',
-    summary: 'Stockage local sécurisé de la clé API Gemini dans SharedPreferences.',
+    summary: 'Stockage local de la clé API Gemini et des paramètres GitHub dans SharedPreferences.',
     content: prefsManagerKt,
   },
   {
     path: 'app/src/main/AndroidManifest.xml',
     category: 'manifest',
     language: 'XML',
-    summary: 'Permissions RECORD_AUDIO/INTERNET, balise queries SpeechRecognizer, MainActivity et VoiceImeService.',
+    summary: 'Permissions RECORD_AUDIO/INTERNET/REQUEST_INSTALL_PACKAGES, FileProvider, MainActivity et VoiceImeService.',
     content: androidManifest,
   },
   {
@@ -114,6 +123,13 @@ export const PROJECT_FILES: ProjectFile[] = [
     language: 'XML',
     summary: 'Déclaration IME avec supportsSwitchingToNextInputMethod="true" et sous-type vocal fr_FR.',
     content: methodXml,
+  },
+  {
+    path: 'app/src/main/res/xml/file_paths.xml',
+    category: 'manifest',
+    language: 'XML',
+    summary: 'Chemin cache FileProvider utilisé pour lancer la mise à jour APK dans l\'application.',
+    content: filePathsXml,
   },
   {
     path: 'settings.gradle.kts',
