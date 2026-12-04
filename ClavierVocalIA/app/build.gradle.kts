@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,19 +13,23 @@ android {
         applicationId = "com.claviervocalia.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 7
+        versionName = "1.0.6"
     }
 
     signingConfigs {
         getByName("debug") {
-            val fixedKeystore = file("debug.keystore")
-            if (fixedKeystore.exists()) {
-                storeFile = fixedKeystore
+            val b64File = file("debug.keystore.b64")
+            if (b64File.exists()) {
+                val outKeystore = layout.buildDirectory.file("fixed-debug.keystore").get().asFile
+                outKeystore.parentFile.mkdirs()
+                outKeystore.writeBytes(Base64.getMimeDecoder().decode(b64File.readText()))
+                storeFile = outKeystore
                 storeType = "PKCS12"
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
+                println("ClavierVocalIA: signature debug stable activée.")
             }
         }
     }
