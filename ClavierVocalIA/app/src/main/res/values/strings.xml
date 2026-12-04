@@ -19,7 +19,7 @@
     <string name="cd_switch_keyboard">Basculer vers Gboard</string>
 
     <!-- Écran de configuration (MainActivity) -->
-    <string name="setup_subtitle">Clavier vocal secondaire léger avec mise en forme SMS par Gemini 2.5 Flash.</string>
+    <string name="setup_subtitle">Clavier vocal secondaire léger avec mise en forme SMS par Gemini 3.5 Flash Lite.</string>
 
     <string name="step1_title">1. Autorisation Microphone</string>
     <string name="mic_status_granted">Statut : Microphone autorisé</string>
@@ -37,7 +37,7 @@
     <string name="api_status_none">Aucune clé enregistrée (en cas d\'absence, le texte brut sera inséré).</string>
     <string name="api_status_saved">Clé API enregistrée dans les préférences de l\'application.</string>
     <string name="api_status_empty">Le champ et le presse-papiers sont vides. Copiez d\'abord votre clé API.</string>
-    <string name="api_status_testing">Test de connexion à Gemini 2.5 Flash en cours...</string>
+    <string name="api_status_testing">Test de connexion à Gemini 3.5 Flash Lite en cours...</string>
 
     <string name="step3_title">3. Activer le clavier Android</string>
     <string name="ime_status_enabled">Statut : ClavierVocalIA activé dans Android</string>

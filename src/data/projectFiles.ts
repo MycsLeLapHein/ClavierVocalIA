@@ -84,7 +84,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     path: 'app/src/main/java/com/claviervocalia/app/GeminiFormatter.kt',
     category: 'kotlin',
     language: 'Kotlin',
-    summary: 'Client HTTP OkHttp vers gemini-2.5-flash avec prompt SMS exact, test de clé et repli hors ligne.',
+    summary: 'Client HTTP OkHttp vers gemini-3.5-flash-lite (avec repli 404 automatique), test de clé et mode hors ligne.',
     content: geminiFormatterKt,
   },
   {

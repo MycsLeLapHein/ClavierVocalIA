@@ -542,7 +542,7 @@ export default function AndroidSimulator() {
               <div>
                 <h4 className="text-lg font-semibold text-[#E3E3E3]">ClavierVocalIA</h4>
                 <p className="text-xs text-[#9AA0A6] mt-0.5 leading-relaxed">
-                  Clavier vocal secondaire léger avec mise en forme SMS par Gemini 2.5 Flash.
+                  Clavier vocal secondaire léger avec mise en forme SMS par Gemini 3.5 Flash Lite.
                 </p>
               </div>
 
@@ -611,7 +611,7 @@ export default function AndroidSimulator() {
                         return;
                       }
                       setApiKeyMessage(
-                        'Clé API valide avec Gemini 2.5 Flash. Réponse test : « Salut, ça va ? On se voit ce soir ? »'
+                        'Clé API valide avec gemini-3.5-flash-lite. Réponse test : « Salut, ça va ? On se voit ce soir ? »'
                       );
                       setApiKeyMessageType('ok');
                     }}

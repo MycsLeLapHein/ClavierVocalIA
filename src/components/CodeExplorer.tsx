@@ -308,7 +308,7 @@ export default function CodeExplorer() {
         <div className="mt-8 pt-6 border-t border-black/8 flex flex-col md:flex-row md:items-start justify-between gap-4">
           <div className="max-w-3xl">
             <p className="text-xs font-medium text-[#52525B] mb-1.5">
-              Prompt système embarqué dans GeminiFormatter.kt · Modèle gemini-2.5-flash
+              Prompt système embarqué dans GeminiFormatter.kt · Modèle gemini-3.5-flash-lite
             </p>
             <p className="text-sm leading-relaxed text-[#27272A] font-normal">
               « {GEMINI_SYSTEM_PROMPT} »

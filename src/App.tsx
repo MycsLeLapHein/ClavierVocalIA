@@ -26,7 +26,7 @@ const ARCHITECTURE_SPECS = [
   },
   {
     index: '04',
-    title: 'Correction SMS Gemini 2.5 Flash et repli hors ligne',
+    title: 'Correction SMS Gemini 3.5 Flash Lite et repli hors ligne',
     detail:
       'Requête OkHttp avec le prompt système SMS français exact, insertion via commitText(texteFormate, 1), ou texte brut avec majuscule initiale si le réseau est coupé.',
   },
@@ -110,7 +110,7 @@ export default function App() {
               <div className="lg:col-span-7 flex flex-col">
                 <p className="text-xs font-medium text-[#52525B] mb-4">
                   Projet Android natif Kotlin · {PROJECT_FILES.length} fichiers complets · Min SDK 26 ·
-                  Gemini 2.5 Flash
+                  Gemini 3.5 Flash Lite
                 </p>
 
                 <h1 className="font-serif text-4xl sm:text-5xl font-semibold tracking-tight text-[#18181B] leading-[1.1]">
@@ -120,7 +120,7 @@ export default function App() {
                 <p className="mt-5 text-base leading-relaxed text-[#3F3F46] max-w-2xl">
                   Arborescence complète d&apos;un clavier virtuel secondaire léger (
                   <span className="font-mono text-[14px]">InputMethodService</span>) au thème sombre
-                  Gboard : dictez vos SMS en français, Gemini 2.5 Flash corrige et aère par
+                  Gboard : dictez vos SMS en français, Gemini 3.5 Flash Lite corrige et aère par
                   paragraphes, puis basculez vers Gboard en un seul clic.
                 </p>
 

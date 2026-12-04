@@ -359,7 +359,7 @@ git push -u origin main`;
                     </li>
                     <li>
                       Appuyez sur <strong>Tester la clé</strong> : le message vert{' '}
-                      <em>« Clé API valide avec Gemini 2.5 Flash »</em> doit s&apos;afficher en
+                      <em>« Clé API valide avec gemini-3.5-flash-lite »</em> doit s&apos;afficher en
                       moins de deux secondes.
                     </li>
                   </ul>

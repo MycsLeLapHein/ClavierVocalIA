@@ -14,8 +14,16 @@ import java.util.concurrent.TimeUnit
 
 object GeminiFormatter {
 
-    private const val MODEL_ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+
+    private val CANDIDATE_MODELS = listOf(
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash-lite"
+    )
+
+    @Volatile
+    private var preferredModel: String = CANDIDATE_MODELS.first()
 
     const val SYSTEM_PROMPT =
         "Tu es un correcteur de dictée vocale pour SMS en français. Corrige l'orthographe et la grammaire, ajoute toute la ponctuation nécessaire (majuscules, virgules, points, points d'interrogation et d'exclamation). Structure le message en sautant une ligne (\\n) à chaque fois que le propos change d'idée ou de sujet distinct pour rendre le SMS aéré et lisible. Garde exactement le sens, le ton et les mots de l'utilisateur. Renvoie uniquement le texte final corrigé, sans guillemets ni commentaire."
@@ -47,6 +55,13 @@ object GeminiFormatter {
         }
     }
 
+    private fun orderedModels(): List<String> {
+        val current = preferredModel
+        return listOf(current) + CANDIDATE_MODELS.filter { it != current }
+    }
+
+    private fun endpointFor(model: String): String = "$BASE_URL/$model:generateContent"
+
     suspend fun formatDictation(apiKey: String, rawText: String): FormatResult =
         withContext(Dispatchers.IO) {
             val cleanedRaw = rawText.trim()
@@ -63,39 +78,52 @@ object GeminiFormatter {
                 )
             }
 
+            val payloadStr = buildRequestPayload(SYSTEM_PROMPT, cleanedRaw).toString()
+            var lastErrorCode: Int? = null
+
             try {
-                val payload = buildRequestPayload(SYSTEM_PROMPT, cleanedRaw)
-                val request = Request.Builder()
-                    .url(MODEL_ENDPOINT)
-                    .addHeader("Content-Type", "application/json")
-                    .addHeader("x-goog-api-key", trimmedKey)
-                    .post(payload.toString().toRequestBody(jsonMediaType))
-                    .build()
+                for (model in orderedModels()) {
+                    val request = Request.Builder()
+                        .url(endpointFor(model))
+                        .addHeader("Content-Type", "application/json")
+                        .addHeader("x-goog-api-key", trimmedKey)
+                        .post(payloadStr.toRequestBody(jsonMediaType))
+                        .build()
 
-                client.newCall(request).execute().use { response ->
-                    val bodyStr = response.body?.string().orEmpty()
-                    if (!response.isSuccessful) {
-                        return@withContext FormatResult(
-                            text = capitalizeFallback(cleanedRaw),
-                            formattedByAi = false,
-                            note = "Erreur API (${response.code})"
-                        )
+                    client.newCall(request).execute().use { response ->
+                        val bodyStr = response.body?.string().orEmpty()
+                        if (response.isSuccessful) {
+                            preferredModel = model
+                            val parsed = extractTextFromResponse(bodyStr)
+                            if (!parsed.isNullOrBlank()) {
+                                return@withContext FormatResult(
+                                    text = parsed.trim(),
+                                    formattedByAi = true
+                                )
+                            }
+                            return@withContext FormatResult(
+                                text = capitalizeFallback(cleanedRaw),
+                                formattedByAi = false,
+                                note = "Réponse vide"
+                            )
+                        }
+
+                        lastErrorCode = response.code
+                        if (response.code != 404) {
+                            return@withContext FormatResult(
+                                text = capitalizeFallback(cleanedRaw),
+                                formattedByAi = false,
+                                note = "Erreur API (${response.code})"
+                            )
+                        }
                     }
-
-                    val parsed = extractTextFromResponse(bodyStr)
-                    if (parsed.isNullOrBlank()) {
-                        return@withContext FormatResult(
-                            text = capitalizeFallback(cleanedRaw),
-                            formattedByAi = false,
-                            note = "Réponse vide"
-                        )
-                    }
-
-                    FormatResult(
-                        text = parsed.trim(),
-                        formattedByAi = true
-                    )
                 }
+
+                FormatResult(
+                    text = capitalizeFallback(cleanedRaw),
+                    formattedByAi = false,
+                    note = "Modèle indisponible (${lastErrorCode ?: 404})"
+                )
             } catch (_: IOException) {
                 FormatResult(
                     text = capitalizeFallback(cleanedRaw),
@@ -121,38 +149,54 @@ object GeminiFormatter {
                 )
             }
 
+            val payloadStr = buildRequestPayload(
+                systemInstruction = SYSTEM_PROMPT,
+                userText = "salut ca va on se voit ce soir"
+            ).toString()
+
+            var lastCode = 0
+            var lastDetail: String? = null
+
             try {
-                val payload = buildRequestPayload(
-                    systemInstruction = SYSTEM_PROMPT,
-                    userText = "salut ca va on se voit ce soir"
-                )
-                val request = Request.Builder()
-                    .url(MODEL_ENDPOINT)
-                    .addHeader("Content-Type", "application/json")
-                    .addHeader("x-goog-api-key", trimmedKey)
-                    .post(payload.toString().toRequestBody(jsonMediaType))
-                    .build()
+                for (model in orderedModels()) {
+                    val request = Request.Builder()
+                        .url(endpointFor(model))
+                        .addHeader("Content-Type", "application/json")
+                        .addHeader("x-goog-api-key", trimmedKey)
+                        .post(payloadStr.toRequestBody(jsonMediaType))
+                        .build()
 
-                client.newCall(request).execute().use { response ->
-                    val bodyStr = response.body?.string().orEmpty()
-                    if (response.isSuccessful) {
-                        val sample = extractTextFromResponse(bodyStr).orEmpty().trim()
-                        val preview = if (sample.isNotEmpty()) " Réponse test : « $sample »" else ""
-                        return@withContext ApiTestResult(
-                            success = true,
-                            message = "Clé API valide avec Gemini 2.5 Flash.$preview"
-                        )
-                    }
+                    client.newCall(request).execute().use { response ->
+                        val bodyStr = response.body?.string().orEmpty()
+                        if (response.isSuccessful) {
+                            preferredModel = model
+                            val sample = extractTextFromResponse(bodyStr).orEmpty().trim()
+                            val preview = if (sample.isNotEmpty()) " Réponse test : « $sample »" else ""
+                            return@withContext ApiTestResult(
+                                success = true,
+                                message = "Clé API valide avec $model.$preview"
+                            )
+                        }
 
-                    val errorDetail = extractErrorMessage(bodyStr)
-                    val friendlyError = when (response.code) {
-                        400 -> "Clé API refusée (erreur 400). Vérifiez qu'il n'y a pas d'espace ou de caractère manquant."
-                        401, 403 -> "Accès refusé (erreur ${response.code}). Cette clé API est invalide ou désactivée."
-                        429 -> "Quota temporairement dépassé (erreur 429). Réessayez dans une minute."
-                        else -> "Erreur HTTP ${response.code}${if (errorDetail != null) " : $errorDetail" else ""}."
+                        lastCode = response.code
+                        lastDetail = extractErrorMessage(bodyStr)
+
+                        if (response.code != 404) {
+                            val friendlyError = when (response.code) {
+                                400 -> "Clé API refusée (erreur 400). Vérifiez qu'il n'y a pas d'espace ou de caractère manquant."
+                                401, 403 -> "Accès refusé (erreur ${response.code}). Cette clé API est invalide ou désactivée."
+                                429 -> "Quota temporairement dépassé (erreur 429). Réessayez dans une minute."
+                                else -> "Erreur HTTP ${response.code}${if (lastDetail != null) " : $lastDetail" else ""}."
+                            }
+                            return@withContext ApiTestResult(success = false, message = friendlyError)
+                        }
                     }
-                    ApiTestResult(success = false, message = friendlyError)
                 }
+
+                ApiTestResult(
+                    success = false,
+                    message = "Erreur HTTP $lastCode${if (lastDetail != null) " : $lastDetail" else ""}."
+                )
             } catch (_: IOException) {
                 ApiTestResult(
                     success = false,
@@ -175,13 +219,9 @@ object GeminiFormatter {
             .put("role", "user")
             .put("parts", JSONArray().put(userPart))
 
-        val generationConfig = JSONObject()
-            .put("temperature", 0.2)
-
         return JSONObject()
             .put("systemInstruction", systemObj)
             .put("contents", JSONArray().put(contentObj))
-            .put("generationConfig", generationConfig)
     }
 
     private fun extractTextFromResponse(jsonString: String): String? {
