@@ -1,5 +1,6 @@
 package com.claviervocalia.app
 
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -28,12 +29,15 @@ object GeminiFormatter {
     const val SYSTEM_PROMPT =
         "Tu es un correcteur de dictée vocale pour SMS en français. Corrige l'orthographe et la grammaire, ajoute toute la ponctuation nécessaire (majuscules, virgules, points, points d'interrogation et d'exclamation). Structure le message en sautant une ligne (\\n) à chaque fois que le propos change d'idée ou de sujet distinct pour rendre le SMS aéré et lisible. Commande vocale d'émojis : uniquement lorsque l'utilisateur dit explicitement « ajoute émoji » (ou « ajouter émoji », « ajoute un émoji », « ajoute des émojis ») suivi d'une ou plusieurs descriptions d'émojis (n'importe quel émoji existant), remplace uniquement cette commande et les descriptions qui la suivent par le ou les vrais émojis correspondants (ex : « ajoute émoji cœur violet, reine, bague » -> « 💜👑💍 ») sans écrire les mots de la commande. Si le mot « émoji » est utilisé normalement dans une phrase sans la commande « ajoute émoji » (ex : « j'ai vu ton émoji »), garde le texte tel quel et n'ajoute aucun émoji. Garde exactement le sens, le ton et les autres mots de l'utilisateur. Renvoie uniquement le texte final corrigé, sans guillemets ni commentaire."
 
+    private const val AUDIO_SYSTEM_PROMPT =
+        "$SYSTEM_PROMPT Tu reçois directement l'enregistrement audio de l'utilisateur en français : transcris fidèlement ce qu'il dit en appliquant exactement ces règles. Si l'enregistrement ne contient aucune parole compréhensible ou uniquement du silence/bruit de fond, renvoie exactement une chaîne vide."
+
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
     data class FormatResult(
@@ -61,6 +65,75 @@ object GeminiFormatter {
     }
 
     private fun endpointFor(model: String): String = "$BASE_URL/$model:generateContent"
+
+    suspend fun transcribeAndFormatAudio(
+        apiKey: String,
+        audioBytes: ByteArray,
+        mimeType: String = "audio/aac"
+    ): FormatResult = withContext(Dispatchers.IO) {
+        if (audioBytes.isEmpty()) {
+            return@withContext FormatResult("", formattedByAi = false, note = "Audio vide")
+        }
+
+        val trimmedKey = apiKey.trim()
+        if (trimmedKey.isEmpty()) {
+            return@withContext FormatResult("", formattedByAi = false, note = "Clé API non configurée")
+        }
+
+        val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
+        val payloadStr = buildAudioRequestPayload(AUDIO_SYSTEM_PROMPT, base64Audio, mimeType).toString()
+        var lastErrorCode: Int? = null
+
+        try {
+            for (model in orderedModels()) {
+                val request = Request.Builder()
+                    .url(endpointFor(model))
+                    .addHeader("Content-Type", "application/json")
+                    .addHeader("x-goog-api-key", trimmedKey)
+                    .post(payloadStr.toRequestBody(jsonMediaType))
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val bodyStr = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        preferredModel = model
+                        val parsed = extractTextFromResponse(bodyStr).orEmpty().trim()
+                        return@withContext FormatResult(
+                            text = parsed,
+                            formattedByAi = true
+                        )
+                    }
+
+                    lastErrorCode = response.code
+                    if (response.code != 404) {
+                        return@withContext FormatResult(
+                            text = "",
+                            formattedByAi = false,
+                            note = "Erreur API (${response.code})"
+                        )
+                    }
+                }
+            }
+
+            FormatResult(
+                text = "",
+                formattedByAi = false,
+                note = "Modèle indisponible (${lastErrorCode ?: 404})"
+            )
+        } catch (_: IOException) {
+            FormatResult(
+                text = "",
+                formattedByAi = false,
+                note = "Hors connexion"
+            )
+        } catch (_: Exception) {
+            FormatResult(
+                text = "",
+                formattedByAi = false,
+                note = "Erreur de traitement"
+            )
+        }
+    }
 
     suspend fun formatDictation(apiKey: String, rawText: String): FormatResult =
         withContext(Dispatchers.IO) {
@@ -218,6 +291,36 @@ object GeminiFormatter {
         val contentObj = JSONObject()
             .put("role", "user")
             .put("parts", JSONArray().put(userPart))
+
+        return JSONObject()
+            .put("systemInstruction", systemObj)
+            .put("contents", JSONArray().put(contentObj))
+    }
+
+    private fun buildAudioRequestPayload(
+        systemInstruction: String,
+        base64Audio: String,
+        mimeType: String
+    ): JSONObject {
+        val systemPart = JSONObject().put("text", systemInstruction)
+        val systemObj = JSONObject().put("parts", JSONArray().put(systemPart))
+
+        val inlineData = JSONObject()
+            .put("mimeType", mimeType)
+            .put("data", base64Audio)
+        val audioPart = JSONObject().put("inlineData", inlineData)
+        val instructionPart = JSONObject().put(
+            "text",
+            "Transcris fidèlement cet audio en français et renvoie uniquement le SMS final mis en forme."
+        )
+
+        val parts = JSONArray()
+            .put(audioPart)
+            .put(instructionPart)
+
+        val contentObj = JSONObject()
+            .put("role", "user")
+            .put("parts", parts)
 
         return JSONObject()
             .put("systemInstruction", systemObj)

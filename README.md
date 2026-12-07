@@ -2,12 +2,12 @@
 
 Clavier vocal secondaire natif Android (Kotlin) au thème sombre Gboard, avec dictée continue **maintenir pour parler**, mise en forme automatique des SMS en français via **Gemini 3.5 Flash Lite**, commande vocale d'émojis et **mises à jour automatiques** via GitHub Releases.
 
-## Fonctionnalités (v1.0.7)
+## Fonctionnalités (v1.0.8)
 
 - **Clavier léger (`InputMethodService`)** : aucun service actif en arrière-plan lorsque le clavier est fermé.
 - **Thème sombre Gboard** (`#1E1F20` pour le fond, `#2D2E30` pour les touches, `#A8C7FA` pour l'accentuation).
 - **4 commandes essentielles** :
-  - **Grand bouton Micro central** : maintenez appuyé pour parler sans coupure pendant vos pauses puis relâchez pour valider (marge audio de 220 ms et retour haptique), ou faites un appui court pour dicter mains libres.
+  - **Grand bouton Micro central (capture audio directe silencieuse)** : maintenez appuyé pour enregistrer en continu sans aucun bruit « ding/dong » ni coupure pendant vos pauses (chronomètre affiché en direct), puis relâchez pour envoyer l'audio directement à Gemini ; un appui court permet aussi la dictée mains libres.
   - **Effacer (`⌫`)** : suppression caractère par caractère avec répétition sur appui long.
   - **Retour à la ligne (`↵`)** : insertion directe d'un saut de ligne.
   - **Bascule vers Gboard (`⌨️`)** : retour direct en 1 clic vers le clavier précédent sans fenêtre de choix.
