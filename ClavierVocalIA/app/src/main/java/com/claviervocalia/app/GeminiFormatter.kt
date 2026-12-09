@@ -66,10 +66,17 @@ object GeminiFormatter {
 
     private fun endpointFor(model: String): String = "$BASE_URL/$model:generateContent"
 
+    private fun buildSystemPrompt(basePrompt: String, customDictionary: List<String>): String {
+        if (customDictionary.isEmpty()) return basePrompt
+        val wordsList = customDictionary.joinToString(", ")
+        return "$basePrompt Dictionnaire personnel de l'utilisateur (orthographe prioritaire à respecter exactement si l'un de ces prénoms, noms ou mots est prononcé) : $wordsList."
+    }
+
     suspend fun transcribeAndFormatAudio(
         apiKey: String,
         audioBytes: ByteArray,
-        mimeType: String = "audio/aac"
+        mimeType: String = "audio/aac",
+        customDictionary: List<String> = emptyList()
     ): FormatResult = withContext(Dispatchers.IO) {
         if (audioBytes.isEmpty()) {
             return@withContext FormatResult("", formattedByAi = false, note = "Audio vide")
@@ -81,7 +88,8 @@ object GeminiFormatter {
         }
 
         val base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP)
-        val payloadStr = buildAudioRequestPayload(AUDIO_SYSTEM_PROMPT, base64Audio, mimeType).toString()
+        val effectivePrompt = buildSystemPrompt(AUDIO_SYSTEM_PROMPT, customDictionary)
+        val payloadStr = buildAudioRequestPayload(effectivePrompt, base64Audio, mimeType).toString()
         var lastErrorCode: Int? = null
 
         try {
@@ -135,7 +143,11 @@ object GeminiFormatter {
         }
     }
 
-    suspend fun formatDictation(apiKey: String, rawText: String): FormatResult =
+    suspend fun formatDictation(
+        apiKey: String,
+        rawText: String,
+        customDictionary: List<String> = emptyList()
+    ): FormatResult =
         withContext(Dispatchers.IO) {
             val cleanedRaw = rawText.trim()
             if (cleanedRaw.isEmpty()) {
@@ -151,7 +163,8 @@ object GeminiFormatter {
                 )
             }
 
-            val payloadStr = buildRequestPayload(SYSTEM_PROMPT, cleanedRaw).toString()
+            val effectivePrompt = buildSystemPrompt(SYSTEM_PROMPT, customDictionary)
+            val payloadStr = buildRequestPayload(effectivePrompt, cleanedRaw).toString()
             var lastErrorCode: Int? = null
 
             try {

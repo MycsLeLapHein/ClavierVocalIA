@@ -29,6 +29,8 @@ import bgKeyDarkXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_key_
 import bgMicIdleXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_mic_idle.xml?raw';
 import bgMicListeningXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_mic_listening.xml?raw';
 import bgMicProcessingXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_mic_processing.xml?raw';
+import bgMicRingXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_mic_ring.xml?raw';
+import bgMicCancelXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_mic_cancel.xml?raw';
 import bgCardSurfaceXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_card_surface.xml?raw';
 import bgInputFieldXml from '../../ClavierVocalIA/app/src/main/res/drawable/bg_input_field.xml?raw';
 import icMicXml from '../../ClavierVocalIA/app/src/main/res/drawable/ic_mic.xml?raw';
@@ -272,6 +274,20 @@ export const PROJECT_FILES: ProjectFile[] = [
     language: 'XML',
     summary: 'Bouton micro pendant la mise en forme IA.',
     content: bgMicProcessingXml,
+  },
+  {
+    path: 'app/src/main/res/drawable/bg_mic_ring.xml',
+    category: 'resources',
+    language: 'XML',
+    summary: 'Anneau visuel circulaire réactif au volume de la voix.',
+    content: bgMicRingXml,
+  },
+  {
+    path: 'app/src/main/res/drawable/bg_mic_cancel.xml',
+    category: 'resources',
+    language: 'XML',
+    summary: 'Fond circulaire rouge lors du glissement vers la gauche pour annuler.',
+    content: bgMicCancelXml,
   },
   {
     path: 'app/src/main/res/drawable/bg_card_surface.xml',

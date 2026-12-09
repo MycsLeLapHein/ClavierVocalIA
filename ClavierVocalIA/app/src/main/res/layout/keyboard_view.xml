@@ -4,6 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="248dp"
     android:background="@color/gboard_bg"
+    android:clipChildren="false"
+    android:clipToPadding="false"
     android:paddingStart="16dp"
     android:paddingTop="14dp"
     android:paddingEnd="16dp"
@@ -24,6 +26,19 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
+    <!-- Anneau visuel réactif au volume de la voix derrière le micro -->
+    <View
+        android:id="@+id/viewVoiceRing"
+        android:layout_width="102dp"
+        android:layout_height="102dp"
+        android:alpha="0"
+        android:background="@drawable/bg_mic_ring"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/btnMic"
+        app:layout_constraintEnd_toEndOf="@id/btnMic"
+        app:layout_constraintStart_toStartOf="@id/btnMic"
+        app:layout_constraintTop_toTopOf="@id/btnMic" />
+
     <!-- Grand bouton central Micro -->
     <ImageButton
         android:id="@+id/btnMic"
@@ -34,11 +49,29 @@
         android:padding="26dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_mic"
-        app:layout_constraintBottom_toBottomOf="parent"
+        android:tint="@color/gboard_accent"
+        app:layout_constraintBottom_toTopOf="@id/tvSlideCancel"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvStatus"
-        android:tint="@color/gboard_accent" />
+        app:layout_constraintTop_toBottomOf="@id/tvStatus" />
+
+    <!-- Indice discret pour annuler en glissant vers la gauche -->
+    <TextView
+        android:id="@+id/tvSlideCancel"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/status_slide_cancel_hint"
+        android:textColor="@color/gboard_text_secondary"
+        android:textSize="12sp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/btnEnter"
+        app:layout_constraintStart_toEndOf="@id/btnSwitchKeyboard" />
 
     <!-- Touche Effacer (⌫) à droite en haut -->
     <ImageButton
@@ -51,9 +84,9 @@
         android:padding="14dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_backspace"
+        android:tint="@color/gboard_text_primary"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvStatus"
-        android:tint="@color/gboard_text_primary" />
+        app:layout_constraintTop_toBottomOf="@id/tvStatus" />
 
     <!-- Touche Retour à la ligne (↵) à droite en bas -->
     <ImageButton
@@ -65,9 +98,9 @@
         android:padding="14dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_enter"
+        android:tint="@color/gboard_accent"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:tint="@color/gboard_accent" />
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Touche Basculer vers Gboard (⌨️) en bas à gauche -->
     <ImageButton
@@ -79,8 +112,8 @@
         android:padding="14dp"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_keyboard_switch"
+        android:tint="@color/gboard_text_primary"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        android:tint="@color/gboard_text_primary" />
+        app:layout_constraintStart_toStartOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

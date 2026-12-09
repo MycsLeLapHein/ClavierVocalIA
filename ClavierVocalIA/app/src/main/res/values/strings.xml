@@ -8,6 +8,9 @@
     <string name="status_idle">Maintenez pour parler</string>
     <string name="status_listening">Écoute en cours... appuyez pour finir</string>
     <string name="status_listening_hold">Écoute en cours... relâchez pour finir</string>
+    <string name="status_slide_cancel_hint">‹ Glisser vers la gauche pour annuler</string>
+    <string name="status_release_to_cancel">Relâchez pour annuler</string>
+    <string name="status_cancelled">Dictée annulée</string>
     <string name="status_processing">Mise en forme IA...</string>
     <string name="status_permission_needed">Micro non autorisé — ouvrez ClavierVocalIA</string>
     <string name="status_speech_unavailable">Reconnaissance vocale indisponible</string>
@@ -45,7 +48,13 @@
     <string name="ime_status_disabled">Statut : Non encore activé dans les paramètres système</string>
     <string name="btn_open_ime_settings">Ouvrir les réglages clavier Android</string>
 
-    <string name="step4_title">4. Zone de test rapide</string>
+    <string name="step4_dict_title">4. Dictionnaire personnel (privé)</string>
+    <string name="step4_dict_hint">Listez vos prénoms, surnoms ou noms de lieux séparés par des virgules. Stocké uniquement sur votre téléphone.</string>
+    <string name="dict_placeholder">Ex : Kévin, Ségolène, Châteaubriant, MIUI...</string>
+    <string name="btn_save_dict">Enregistrer le dictionnaire</string>
+    <string name="dict_status_empty">Aucun mot personnalisé enregistré.</string>
+
+    <string name="step5_title">5. Zone de test rapide</string>
     <string name="test_box_hint">Touchez ici puis basculez sur ClavierVocalIA pour tester la dictée...</string>
 
     <!-- Mises à jour automatiques -->

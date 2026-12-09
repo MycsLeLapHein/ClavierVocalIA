@@ -38,11 +38,29 @@ class PrefsManager(context: Context) {
         return prefs.getString(KEY_GITHUB_TOKEN, "")?.trim().orEmpty()
     }
 
+    fun saveCustomDictionary(rawWords: String) {
+        prefs.edit().putString(KEY_CUSTOM_DICTIONARY, rawWords.trim()).apply()
+    }
+
+    fun getCustomDictionary(): String {
+        return prefs.getString(KEY_CUSTOM_DICTIONARY, "")?.trim().orEmpty()
+    }
+
+    fun getCustomDictionaryList(): List<String> {
+        val raw = getCustomDictionary()
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(',', ';', '\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    }
+
     companion object {
         private const val PREFS_NAME = "clavier_vocal_ia_prefs"
         private const val KEY_GEMINI_API_KEY = "gemini_api_key"
         private const val KEY_GITHUB_REPO = "github_repo"
         private const val KEY_GITHUB_TOKEN = "github_token"
+        private const val KEY_CUSTOM_DICTIONARY = "custom_dictionary"
         const val DEFAULT_GITHUB_REPO = "MycsLeLapHein/ClavierVocalIA"
     }
 }

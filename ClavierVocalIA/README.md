@@ -2,16 +2,16 @@
 
 Clavier vocal secondaire natif Android (Kotlin) au thème sombre Gboard, avec dictée continue **maintenir pour parler**, mise en forme automatique des SMS en français via **Gemini 3.5 Flash Lite**, commande vocale d'émojis et **mises à jour automatiques** via GitHub Releases.
 
-## Fonctionnalités (v1.0.8)
+## Fonctionnalités (v1.0.9)
 
 - **InputMethodService léger** : aucun service actif en arrière-plan lorsque le clavier est fermé.
 - **Thème sombre Gboard** (`#1E1F20`, touches `#2D2E30`, accent `#A8C7FA`).
 - **4 commandes essentielles** :
-  - **Bouton Micro central (capture audio directe silencieuse)** : maintenez appuyé pour enregistrer en continu sans aucun bruit « ding/dong » ni coupure pendant vos pauses (chronomètre en direct), puis relâchez pour envoyer l'audio directement à Gemini ; un appui court permet aussi la dictée mains libres.
+  - **Bouton Micro central (capture audio directe silencieuse)** : maintenez appuyé pour enregistrer en continu sans aucun bruit « ding/dong » ni coupure pendant vos pauses (chronomètre en direct + anneau visuel réactif à la voix), **glissez vers la gauche pour annuler** sans rien envoyer, ou relâchez pour envoyer l'audio directement à Gemini ; un appui court permet aussi la dictée mains libres.
   - **Effacer (`⌫`)** avec répétition sur appui long.
   - **Retour à la ligne (`↵`)** via `KeyEvent.KEYCODE_ENTER`.
   - **Bascule directe vers Gboard (`⌨️`)** en 1 clic via `switchToPreviousInputMethod()`.
-- **Transcription, correction & mise en paragraphes IA** via `gemini-3.5-flash-lite` (repli 404 automatique sur `gemini-3.1-flash-lite` / `gemini-2.5-flash-lite`) et repli hors ligne via `SpeechRecognizer` local.
+- **Transcription, correction & mise en paragraphes IA** via `gemini-3.5-flash-lite` (repli 404 automatique sur `gemini-3.1-flash-lite` / `gemini-2.5-flash-lite`), **dictionnaire personnel privé** (stocké localement dans l'app) et repli hors ligne via `SpeechRecognizer` local.
 - **Commande vocale d'émojis** : dites **« ajoute émoji ... »** suivi de n'importe quel(s) émoji(s) (ex. *« ajoute émoji cœur violet, reine, bague »* → `💜👑💍`) ; les mentions ordinaires du mot *émoji* ne sont pas modifiées.
 - **Mises à jour automatiques dans l'app** : signature debug stable (`app/debug.keystore.b64`), publication automatique en **GitHub Releases** et mise à jour directe à l'ouverture de l'application sans désinstallation.
 

@@ -33,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
+import kotlin.math.sqrt
 
 class VoiceImeService : InputMethodService() {
 
@@ -45,7 +46,9 @@ class VoiceImeService : InputMethodService() {
     private lateinit var prefs: PrefsManager
 
     private var btnMic: ImageButton? = null
+    private var viewVoiceRing: View? = null
     private var tvStatus: TextView? = null
+    private var tvSlideCancel: TextView? = null
     private var btnBackspace: ImageButton? = null
     private var btnEnter: ImageButton? = null
     private var btnSwitchKeyboard: ImageButton? = null
@@ -58,14 +61,18 @@ class VoiceImeService : InputMethodService() {
     private var currentAudioFile: File? = null
     private var recordingStartTimeMs: Long = 0L
     private var usingDirectAudio: Boolean = false
+    private var smoothedVoiceLevel: Float = 0f
 
     // Mode repli (hors connexion ou sans clé API) : SpeechRecognizer local Android
     private var speechRecognizer: SpeechRecognizer? = null
     private var lastPartialText: String = ""
 
+    // Push-to-Talk + Glisser vers la gauche pour annuler
     private var isHoldingMic: Boolean = false
     private var micPressDownTimeMs: Long = 0L
     private var startedOnCurrentPress: Boolean = false
+    private var touchDownRawX: Float = 0f
+    private var isSlideCancelArmed: Boolean = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -83,6 +90,29 @@ class VoiceImeService : InputMethodService() {
                 tvStatus?.text = "Écoute · $formatted ($actionHint)"
                 mainHandler.postDelayed(this, 500L)
             }
+        }
+    }
+
+    private val amplitudePollRunnable = object : Runnable {
+        override fun run() {
+            if (voiceState == VoiceState.LISTENING && usingDirectAudio) {
+                val amp = try {
+                    mediaRecorder?.maxAmplitude ?: 0
+                } catch (_: Exception) {
+                    0
+                }
+                val linear = (amp.coerceAtLeast(0).toFloat() / 12000f).coerceIn(0f, 1f)
+                val curved = sqrt(linear.toDouble()).toFloat()
+                updateVoiceRingLevel(curved)
+                mainHandler.postDelayed(this, AMPLITUDE_POLL_MS)
+            }
+        }
+    }
+
+    private val cancelNoticeRunnable = Runnable {
+        if (voiceState == VoiceState.IDLE) {
+            tvStatus?.text = getString(R.string.status_idle)
+            tvStatus?.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
         }
     }
 
@@ -119,12 +149,18 @@ class VoiceImeService : InputMethodService() {
         val rootView = layoutInflater.inflate(R.layout.keyboard_view, null)
 
         btnMic = rootView.findViewById(R.id.btnMic)
+        viewVoiceRing = rootView.findViewById(R.id.viewVoiceRing)
         tvStatus = rootView.findViewById(R.id.tvStatus)
+        tvSlideCancel = rootView.findViewById(R.id.tvSlideCancel)
         btnBackspace = rootView.findViewById(R.id.btnBackspace)
         btnEnter = rootView.findViewById(R.id.btnEnter)
         btnSwitchKeyboard = rootView.findViewById(R.id.btnSwitchKeyboard)
 
-        // Push-to-Talk : maintenez appuyé pour parler sans coupure ni bip, relâchez pour envoyer.
+        val density = resources.displayMetrics.density
+        val cancelThresholdPx = SLIDE_CANCEL_THRESHOLD_DP * density
+        val maxVisualShiftPx = SLIDE_MAX_VISUAL_SHIFT_DP * density
+
+        // Push-to-Talk : maintenez pour parler, glissez vers la gauche pour annuler, relâchez pour envoyer.
         // Un appui court (< 350 ms) fonctionne aussi en mode mains libres (rappuyez pour arrêter).
         btnMic?.setOnTouchListener { view, event ->
             when (event.action) {
@@ -133,6 +169,8 @@ class VoiceImeService : InputMethodService() {
                     view.isPressed = true
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     micPressDownTimeMs = SystemClock.elapsedRealtime()
+                    touchDownRawX = event.rawX
+                    isSlideCancelArmed = false
 
                     if (voiceState == VoiceState.IDLE) {
                         isHoldingMic = true
@@ -146,11 +184,44 @@ class VoiceImeService : InputMethodService() {
                     true
                 }
 
+                MotionEvent.ACTION_MOVE -> {
+                    if (startedOnCurrentPress && isHoldingMic && voiceState == VoiceState.LISTENING) {
+                        val deltaX = event.rawX - touchDownRawX
+                        val dragLeftPx = (-deltaX).coerceAtLeast(0f)
+                        val shiftX = -dragLeftPx.coerceAtMost(maxVisualShiftPx)
+                        btnMic?.translationX = shiftX
+                        viewVoiceRing?.translationX = shiftX
+
+                        val armed = dragLeftPx >= cancelThresholdPx
+                        if (armed && !isSlideCancelArmed) {
+                            isSlideCancelArmed = true
+                            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                            applySlideCancelVisual(armed = true)
+                        } else if (!armed && isSlideCancelArmed) {
+                            isSlideCancelArmed = false
+                            applySlideCancelVisual(armed = false)
+                        }
+                    }
+                    true
+                }
+
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     view.isPressed = false
+                    resetMicPositionAnimated()
+
                     if (startedOnCurrentPress && voiceState == VoiceState.LISTENING) {
+                        if (isSlideCancelArmed) {
+                            isSlideCancelArmed = false
+                            startedOnCurrentPress = false
+                            isHoldingMic = false
+                            cancelActiveDictationWithNotice()
+                            return@setOnTouchListener true
+                        }
+
                         val heldDurationMs = SystemClock.elapsedRealtime() - micPressDownTimeMs
                         isHoldingMic = false
+                        tvSlideCancel?.visibility = View.INVISIBLE
+
                         if (heldDurationMs >= HOLD_THRESHOLD_MS) {
                             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             stopDictationManually(withTailDelay = true)
@@ -164,6 +235,7 @@ class VoiceImeService : InputMethodService() {
                         }
                     }
                     startedOnCurrentPress = false
+                    isSlideCancelArmed = false
                     true
                 }
 
@@ -221,16 +293,32 @@ class VoiceImeService : InputMethodService() {
     private fun cancelAllDictationWork() {
         isHoldingMic = false
         startedOnCurrentPress = false
+        isSlideCancelArmed = false
         usingDirectAudio = false
         lastPartialText = ""
+        smoothedVoiceLevel = 0f
         mainHandler.removeCallbacks(backspaceRepeatRunnable)
         mainHandler.removeCallbacks(recordingTimerRunnable)
+        mainHandler.removeCallbacks(amplitudePollRunnable)
+        mainHandler.removeCallbacks(cancelNoticeRunnable)
         mainHandler.removeCallbacks(delayedStopRunnable)
         mainHandler.removeCallbacks(stopSafetyRunnable)
         activeFormatJob?.cancel()
         activeFormatJob = null
         releaseMediaRecorder(deleteFile = true)
         stopAndReleaseRecognizer()
+        hideVoiceRingImmediately()
+        btnMic?.animate()?.cancel()
+        btnMic?.translationX = 0f
+    }
+
+    private fun cancelActiveDictationWithNotice() {
+        cancelAllDictationWork()
+        updateUiState(VoiceState.IDLE)
+        tvStatus?.text = getString(R.string.status_cancelled)
+        tvStatus?.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+        mainHandler.removeCallbacks(cancelNoticeRunnable)
+        mainHandler.postDelayed(cancelNoticeRunnable, CANCEL_NOTICE_DURATION_MS)
     }
 
     private fun startDictation() {
@@ -286,9 +374,12 @@ class VoiceImeService : InputMethodService() {
             currentAudioFile = outFile
             recordingStartTimeMs = SystemClock.elapsedRealtime()
             usingDirectAudio = true
+            smoothedVoiceLevel = 0f
             updateUiState(VoiceState.LISTENING)
             mainHandler.removeCallbacks(recordingTimerRunnable)
             mainHandler.post(recordingTimerRunnable)
+            mainHandler.removeCallbacks(amplitudePollRunnable)
+            mainHandler.post(amplitudePollRunnable)
             true
         } catch (_: Exception) {
             releaseMediaRecorder(deleteFile = true)
@@ -308,6 +399,7 @@ class VoiceImeService : InputMethodService() {
 
         usingDirectAudio = false
         lastPartialText = ""
+        smoothedVoiceLevel = 0f
 
         val recognizer = try {
             SpeechRecognizer.createSpeechRecognizer(this)
@@ -321,7 +413,14 @@ class VoiceImeService : InputMethodService() {
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
-            override fun onRmsChanged(rmsdB: Float) = Unit
+
+            override fun onRmsChanged(rmsdB: Float) {
+                if (voiceState == VoiceState.LISTENING && !usingDirectAudio) {
+                    val normalized = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)
+                    updateVoiceRingLevel(normalized)
+                }
+            }
+
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() = Unit
 
@@ -383,7 +482,9 @@ class VoiceImeService : InputMethodService() {
 
     private fun stopDictationManually(withTailDelay: Boolean) {
         isHoldingMic = false
+        isSlideCancelArmed = false
         mainHandler.removeCallbacks(recordingTimerRunnable)
+        mainHandler.removeCallbacks(amplitudePollRunnable)
         mainHandler.removeCallbacks(delayedStopRunnable)
         updateUiState(VoiceState.PROCESSING)
 
@@ -455,13 +556,16 @@ class VoiceImeService : InputMethodService() {
             return
         }
 
+        val customDictionary = prefs.getCustomDictionaryList()
+
         activeFormatJob?.cancel()
         activeFormatJob = serviceScope.launch {
             try {
                 val result = GeminiFormatter.transcribeAndFormatAudio(
                     apiKey = apiKey,
                     audioBytes = audioBytes,
-                    mimeType = "audio/aac"
+                    mimeType = "audio/aac",
+                    customDictionary = customDictionary
                 )
                 if (result.text.isNotEmpty()) {
                     commitFormattedText(result.text)
@@ -475,6 +579,57 @@ class VoiceImeService : InputMethodService() {
             } finally {
                 activeFormatJob = null
             }
+        }
+    }
+
+    private fun updateVoiceRingLevel(rawLevel: Float) {
+        val ring = viewVoiceRing ?: return
+        if (voiceState != VoiceState.LISTENING || isSlideCancelArmed) return
+
+        smoothedVoiceLevel = smoothedVoiceLevel * 0.45f + rawLevel.coerceIn(0f, 1f) * 0.55f
+        val targetScale = 1.05f + smoothedVoiceLevel * 0.37f
+        val targetAlpha = 0.28f + smoothedVoiceLevel * 0.57f
+
+        if (ring.visibility != View.VISIBLE) {
+            ring.visibility = View.VISIBLE
+        }
+        ring.animate()
+            .scaleX(targetScale)
+            .scaleY(targetScale)
+            .alpha(targetAlpha)
+            .setDuration(AMPLITUDE_POLL_MS)
+            .start()
+    }
+
+    private fun hideVoiceRingImmediately() {
+        viewVoiceRing?.let { ring ->
+            ring.animate().cancel()
+            ring.visibility = View.INVISIBLE
+            ring.scaleX = 1f
+            ring.scaleY = 1f
+            ring.alpha = 0f
+            ring.translationX = 0f
+        }
+    }
+
+    private fun resetMicPositionAnimated() {
+        btnMic?.animate()?.translationX(0f)?.setDuration(120L)?.start()
+        viewVoiceRing?.animate()?.translationX(0f)?.setDuration(120L)?.start()
+    }
+
+    private fun applySlideCancelVisual(armed: Boolean) {
+        if (armed) {
+            btnMic?.setBackgroundResource(R.drawable.bg_mic_cancel)
+            btnMic?.setColorFilter(ContextCompat.getColor(this, R.color.gboard_bg))
+            viewVoiceRing?.visibility = View.INVISIBLE
+            tvSlideCancel?.text = getString(R.string.status_release_to_cancel)
+            tvSlideCancel?.setTextColor(ContextCompat.getColor(this, R.color.status_error))
+        } else {
+            btnMic?.setBackgroundResource(R.drawable.bg_mic_listening)
+            btnMic?.setColorFilter(ContextCompat.getColor(this, R.color.gboard_bg))
+            viewVoiceRing?.visibility = View.VISIBLE
+            tvSlideCancel?.text = getString(R.string.status_slide_cancel_hint)
+            tvSlideCancel?.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
         }
     }
 
@@ -560,6 +715,8 @@ class VoiceImeService : InputMethodService() {
         voiceState = state
         when (state) {
             VoiceState.IDLE -> {
+                hideVoiceRingImmediately()
+                tvSlideCancel?.visibility = View.INVISIBLE
                 tvStatus?.text = getString(R.string.status_idle)
                 tvStatus?.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
                 btnMic?.setBackgroundResource(R.drawable.bg_mic_idle)
@@ -576,8 +733,25 @@ class VoiceImeService : InputMethodService() {
                 btnMic?.setBackgroundResource(R.drawable.bg_mic_listening)
                 btnMic?.setColorFilter(ContextCompat.getColor(this, R.color.gboard_bg))
                 btnMic?.isEnabled = true
+
+                viewVoiceRing?.let { ring ->
+                    ring.visibility = View.VISIBLE
+                    ring.scaleX = 1.05f
+                    ring.scaleY = 1.05f
+                    ring.alpha = 0.28f
+                }
+
+                if (isHoldingMic) {
+                    tvSlideCancel?.text = getString(R.string.status_slide_cancel_hint)
+                    tvSlideCancel?.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
+                    tvSlideCancel?.visibility = View.VISIBLE
+                } else {
+                    tvSlideCancel?.visibility = View.INVISIBLE
+                }
             }
             VoiceState.PROCESSING -> {
+                hideVoiceRingImmediately()
+                tvSlideCancel?.visibility = View.INVISIBLE
                 tvStatus?.text = getString(R.string.status_processing)
                 tvStatus?.setTextColor(ContextCompat.getColor(this, R.color.gboard_accent))
                 btnMic?.setBackgroundResource(R.drawable.bg_mic_processing)
@@ -620,6 +794,10 @@ class VoiceImeService : InputMethodService() {
         private const val HOLD_THRESHOLD_MS = 350L
         private const val RELEASE_TAIL_DELAY_MS = 200L
         private const val MIN_AUDIO_DURATION_MS = 250L
+        private const val AMPLITUDE_POLL_MS = 65L
+        private const val CANCEL_NOTICE_DURATION_MS = 1300L
+        private const val SLIDE_CANCEL_THRESHOLD_DP = 72f
+        private const val SLIDE_MAX_VISUAL_SHIFT_DP = 48f
         private const val BACKSPACE_INITIAL_DELAY_MS = 400L
         private const val BACKSPACE_REPEAT_INTERVAL_MS = 65L
         private const val STOP_SAFETY_TIMEOUT_MS = 1400L

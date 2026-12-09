@@ -2,17 +2,18 @@
 
 Clavier vocal secondaire natif Android (Kotlin) au thème sombre Gboard, avec dictée continue **maintenir pour parler**, mise en forme automatique des SMS en français via **Gemini 3.5 Flash Lite**, commande vocale d'émojis et **mises à jour automatiques** via GitHub Releases.
 
-## Fonctionnalités (v1.0.8)
+## Fonctionnalités (v1.0.9)
 
 - **Clavier léger (`InputMethodService`)** : aucun service actif en arrière-plan lorsque le clavier est fermé.
 - **Thème sombre Gboard** (`#1E1F20` pour le fond, `#2D2E30` pour les touches, `#A8C7FA` pour l'accentuation).
 - **4 commandes essentielles** :
-  - **Grand bouton Micro central (capture audio directe silencieuse)** : maintenez appuyé pour enregistrer en continu sans aucun bruit « ding/dong » ni coupure pendant vos pauses (chronomètre affiché en direct), puis relâchez pour envoyer l'audio directement à Gemini ; un appui court permet aussi la dictée mains libres.
+  - **Grand bouton Micro central (capture audio directe silencieuse)** : maintenez appuyé pour enregistrer en continu sans aucun bruit « ding/dong » ni coupure pendant vos pauses (chronomètre en direct + anneau visuel réactif au volume de votre voix), **glissez vers la gauche pour annuler** net la dictée en cours, ou relâchez pour envoyer l'audio directement à Gemini ; un appui court permet aussi la dictée mains libres.
   - **Effacer (`⌫`)** : suppression caractère par caractère avec répétition sur appui long.
   - **Retour à la ligne (`↵`)** : insertion directe d'un saut de ligne.
   - **Bascule vers Gboard (`⌨️`)** : retour direct en 1 clic vers le clavier précédent sans fenêtre de choix.
 - **Mise en forme IA (Gemini 3.5 Flash Lite)** :
   - Corrige l'orthographe et la grammaire, ajoute toute la ponctuation et aère les SMS par paragraphes (`\n`) à chaque changement d'idée.
+  - **Dictionnaire personnel privé** : renseignez vos prénoms, surnoms et noms de lieux directement dans l'application (stockés uniquement sur votre téléphone, jamais sur GitHub) pour que Gemini les orthographie exactement.
   - Bascule automatiquement sur `gemini-3.1-flash-lite` ou `gemini-2.5-flash-lite` en cas d'erreur 404.
   - **Repli hors ligne** : si la connexion Internet est coupée, insère immédiatement le texte brut avec une majuscule initiale pour ne jamais bloquer la saisie.
 - **Commande vocale d'émojis** :

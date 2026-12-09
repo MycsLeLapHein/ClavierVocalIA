@@ -47,6 +47,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvImeStatus: TextView
     private lateinit var btnOpenImeSettings: MaterialButton
 
+    private lateinit var etCustomDictionary: EditText
+    private lateinit var btnSaveDictionary: MaterialButton
+    private lateinit var tvDictionaryStatus: TextView
+
     private var isKeyVisible = false
     private var isUpdating = false
     private var pendingApkFile: File? = null
@@ -92,6 +96,10 @@ class MainActivity : AppCompatActivity() {
         tvImeStatus = findViewById(R.id.tvImeStatus)
         btnOpenImeSettings = findViewById(R.id.btnOpenImeSettings)
 
+        etCustomDictionary = findViewById(R.id.etCustomDictionary)
+        btnSaveDictionary = findViewById(R.id.btnSaveDictionary)
+        tvDictionaryStatus = findViewById(R.id.tvDictionaryStatus)
+
         val (currentVersion, currentCode) = AppUpdater.getCurrentVersionInfo(this)
         tvVersionLabel.text = "Mises à jour · v$currentVersion (build $currentCode)"
 
@@ -104,6 +112,9 @@ class MainActivity : AppCompatActivity() {
             tvApiStatus.text = getString(R.string.api_status_saved)
             tvApiStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
         }
+
+        etCustomDictionary.setText(prefs.getCustomDictionary())
+        updateDictionaryStatus()
 
         btnToggleGithubOptions.setOnClickListener {
             layoutGithubOptions.visibility =
@@ -156,6 +167,13 @@ class MainActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+        }
+
+        btnSaveDictionary.setOnClickListener {
+            val rawWords = etCustomDictionary.text?.toString().orEmpty()
+            prefs.saveCustomDictionary(rawWords)
+            updateDictionaryStatus()
+            Toast.makeText(this, "Dictionnaire personnel enregistré localement.", Toast.LENGTH_SHORT).show()
         }
 
         // Vérification et téléchargement automatique dès l'ouverture de l'app
@@ -372,6 +390,18 @@ class MainActivity : AppCompatActivity() {
                     if (result.success) R.color.status_ok else R.color.status_error
                 )
             )
+        }
+    }
+
+    private fun updateDictionaryStatus() {
+        val words = prefs.getCustomDictionaryList()
+        if (words.isEmpty()) {
+            tvDictionaryStatus.text = getString(R.string.dict_status_empty)
+            tvDictionaryStatus.setTextColor(ContextCompat.getColor(this, R.color.gboard_text_secondary))
+        } else {
+            val suffix = if (words.size > 1) "mots enregistrés" else "mot enregistré"
+            tvDictionaryStatus.text = "${words.size} $suffix uniquement sur ce téléphone."
+            tvDictionaryStatus.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
         }
     }
 }
