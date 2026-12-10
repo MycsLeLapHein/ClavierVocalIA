@@ -1,5 +1,3 @@
-import java.util.Base64
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,23 +11,28 @@ android {
         applicationId = "com.claviervocalia.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = 11
+        versionName = "1.1.0"
     }
 
+    // Signature de l'APK release : la clé n'est JAMAIS dans le dépôt.
+    // GitHub Actions la reconstruit à partir des Secrets du dépôt
+    // (CLAVIER_KEYSTORE_BASE64 et CLAVIER_KEYSTORE_PASSWORD) et transmet
+    // son chemin via les variables d'environnement ci-dessous.
+    val releaseStoreFile = System.getenv("CLAVIER_KEYSTORE_FILE").orEmpty()
+    val releaseStorePassword = System.getenv("CLAVIER_KEYSTORE_PASSWORD").orEmpty()
+    val releaseKeyAlias = System.getenv("CLAVIER_KEY_ALIAS").orEmpty().ifEmpty { "claviervocalia" }
+    val hasReleaseSigning = releaseStoreFile.isNotEmpty() &&
+        releaseStorePassword.isNotEmpty() &&
+        file(releaseStoreFile).exists()
+
     signingConfigs {
-        getByName("debug") {
-            val b64File = file("debug.keystore.b64")
-            if (b64File.exists()) {
-                val outKeystore = layout.buildDirectory.file("fixed-debug.keystore").get().asFile
-                outKeystore.parentFile.mkdirs()
-                outKeystore.writeBytes(Base64.getMimeDecoder().decode(b64File.readText()))
-                storeFile = outKeystore
-                storeType = "PKCS12"
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-                println("ClavierVocalIA: signature debug stable activée.")
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseStorePassword
             }
         }
     }
@@ -37,14 +40,17 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("debug")
-            isDebuggable = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+                println("ClavierVocalIA: APK release signé avec la clé privée (Secrets GitHub).")
+            } else {
+                println("ClavierVocalIA: aucune clé de signature fournie, APK release NON signé.")
+            }
         }
     }
 

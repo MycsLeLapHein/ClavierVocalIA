@@ -24,7 +24,7 @@ Clavier vocal secondaire natif Android (Kotlin) au thème sombre Gboard, avec ca
   - Dites explicitement **« ajoute émoji ... »** (ou *« ajouter émoji »*, *« ajoute un/des émoji(s) »*) suivi de n'importe quelles descriptions (ex. *« ajoute émoji cœur violet, reine, bague »* → `💜👑💍`).
   - Si vous prononcez simplement le mot *émoji* dans une phrase normale (ex. *« j'ai bien aimé ton émoji »*), aucun émoji n'est inséré.
 - **Mises à jour automatiques sans désinstallation** :
-  - Signature debug stable (`ClavierVocalIA/app/debug.keystore.b64`) garantissant la compatibilité entre toutes les versions compilées sur GitHub Actions.
+  - APK **release** signé avec une clé privée stockée uniquement dans les **Secrets GitHub** (`CLAVIER_KEYSTORE_BASE64`, `CLAVIER_KEYSTORE_PASSWORD`), jamais dans le dépôt.
   - Vérification, téléchargement avec barre de progression et lancement de l'installation directement à l'ouverture de l'application depuis les **GitHub Releases** (votre clé API et votre dictionnaire personnel sont conservés).
 
 ## Architecture du projet Android (`ClavierVocalIA/`)
@@ -34,11 +34,11 @@ Clavier vocal secondaire natif Android (Kotlin) au thème sombre Gboard, avec ca
 - `ClavierVocalIA/app/src/main/java/com/claviervocalia/app/AppUpdater.kt` — Vérification automatique des GitHub Releases, téléchargement de l'APK avec progression et installation via `FileProvider`.
 - `ClavierVocalIA/app/src/main/java/com/claviervocalia/app/MainActivity.kt` — Écran de configuration en français (mises à jour auto, permission micro, clé API Gemini, activation clavier, dictionnaire personnel privé, zone de test).
 - `ClavierVocalIA/app/src/main/java/com/claviervocalia/app/PrefsManager.kt` — Persistance strictement locale sur l'appareil (`SharedPreferences`) pour la clé API, le dictionnaire personnel et les options GitHub.
-- `.github/workflows/build-apk.yml` — Workflow GitHub Actions (Ubuntu, Java 17, Gradle 8.7) compilant `ClavierVocalIA-debug.apk` et publiant automatiquement la Release et l'Artifact à chaque push.
+- `.github/workflows/build-apk.yml` — Workflow GitHub Actions (Ubuntu, Java 17, Gradle 8.7) compilant `ClavierVocalIA.apk` (release signé) et publiant automatiquement la Release et l'Artifact à chaque push sur `main`.
 
 ## Installation rapide sur Android
 
-1. Téléchargez **`ClavierVocalIA-debug.apk`** depuis l'onglet **Releases** de ce dépôt et installez-le sur votre téléphone Android (min. Android 8.0 / API 26).
+1. Téléchargez **`ClavierVocalIA.apk`** depuis l'onglet **Releases** de ce dépôt et installez-le sur votre téléphone Android (min. Android 8.0 / API 26).
 2. Créez gratuitement une clé API sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey) et copiez-la.
 3. Ouvrez **ClavierVocalIA** :
    - **1. Microphone** : autorisez l'accès au microphone.
