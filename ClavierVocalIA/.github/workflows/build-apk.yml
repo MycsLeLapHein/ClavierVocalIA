@@ -1,4 +1,4 @@
-name: Compiler ClavierVocalIA (APK Debug)
+name: Compiler ClavierVocalIA (APK Release)
 
 on:
   push:
@@ -8,8 +8,8 @@ permissions:
   contents: write
 
 jobs:
-  build-debug-apk:
-    name: Compilation APK Android (Debug)
+  build-release-apk:
+    name: Compilation APK Android (Release signé)
     runs-on: ubuntu-latest
 
     steps:
@@ -27,7 +27,26 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Préparer Gradle et compiler l'APK Debug
+      # La clé de signature vient des Secrets du dépôt (Settings > Secrets and variables > Actions).
+      # Elle n'est écrite que dans le dossier temporaire du runner, jamais dans le dépôt.
+      - name: Préparer la clé de signature (Secrets GitHub)
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CLAVIER_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.CLAVIER_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/claviervocalia-release.jks"
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "CLAVIER_KEYSTORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+            echo "CLAVIER_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secrets CLAVIER_KEYSTORE_BASE64 / CLAVIER_KEYSTORE_PASSWORD absents : APK non signé, aucune Release ne sera publiée."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compiler l'APK Release
         id: build_apk
         run: |
           if [ -f "ClavierVocalIA/settings.gradle.kts" ]; then
@@ -40,33 +59,51 @@ jobs:
             gradle wrapper --gradle-version 8.7 --distribution-type bin
           fi
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
 
           VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]//g')
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
           echo "version_code=${VERSION_CODE:-1}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME:-1.0.0}" >> "$GITHUB_OUTPUT"
 
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk"
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/ClavierVocalIA.apk"
+          else
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/ClavierVocalIA-unsigned.apk"
+          fi
 
+      - name: Effacer la clé du runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/claviervocalia-release.jks"
+
+      # Publication seulement depuis la branche principale ET avec un APK signé :
+      # c'est cette Release que l'application lit pour se mettre à jour toute seule.
       - name: Publier la Release GitHub (mise à jour auto dans l'app)
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v${{ steps.build_apk.outputs.version_name }}-b${{ steps.build_apk.outputs.version_code }}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk" --clobber
+            gh release upload "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA.apk" --clobber
           else
-            gh release create "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA-debug.apk" \
+            gh release create "$TAG" "$GITHUB_WORKSPACE/ClavierVocalIA.apk" \
               --title "ClavierVocalIA v${{ steps.build_apk.outputs.version_name }} (build ${{ steps.build_apk.outputs.version_code }})" \
-              --notes "APK signé de façon stable pour mise à jour automatique sans désinstallation." \
+              --notes "APK release signé avec la clé privée du projet. Mise à jour automatique depuis l'application." \
               --latest
           fi
 
+      - name: Bloquer si la branche principale n'a pas de clé
+        if: github.ref == 'refs/heads/main' && steps.signing.outputs.signed != 'true'
+        run: |
+          echo "::error::Ajoutez les Secrets CLAVIER_KEYSTORE_BASE64 et CLAVIER_KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions) pour publier une Release."
+          exit 1
+
       - name: Publier l'APK dans les Artifacts GitHub
+        if: steps.signing.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ClavierVocalIA-debug-apk
-          path: ClavierVocalIA-debug.apk
+          name: ClavierVocalIA-apk
+          path: ClavierVocalIA.apk
           if-no-files-found: error
           retention-days: 30

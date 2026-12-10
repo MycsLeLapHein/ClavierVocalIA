@@ -10,7 +10,6 @@ import gradlewRaw from '../../ClavierVocalIA/gradlew?raw';
 import gradlewBatRaw from '../../ClavierVocalIA/gradlew.bat?raw';
 import gradleWrapperProps from '../../ClavierVocalIA/gradle/wrapper/gradle-wrapper.properties?raw';
 import appBuildGradle from '../../ClavierVocalIA/app/build.gradle.kts?raw';
-import debugKeystoreB64 from '../../ClavierVocalIA/app/debug.keystore.b64?raw';
 import proguardRules from '../../ClavierVocalIA/app/proguard-rules.pro?raw';
 import androidManifest from '../../ClavierVocalIA/app/src/main/AndroidManifest.xml?raw';
 import prefsManagerKt from '../../ClavierVocalIA/app/src/main/java/com/claviervocalia/app/PrefsManager.kt?raw';
@@ -75,7 +74,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     path: '.github/workflows/build-apk.yml',
     category: 'actions',
     language: 'YAML',
-    summary: 'Workflow Ubuntu + Java 17 + Gradle 8.7 compilant app-debug.apk en artefact téléchargeable.',
+    summary: 'Workflow Ubuntu + Java 17 + Gradle 8.7 compilant l'APK release signé (clé dans les Secrets GitHub) et publiant la Release.',
     content: workflowYml,
   },
   {
@@ -152,15 +151,8 @@ export const PROJECT_FILES: ProjectFile[] = [
     path: 'app/build.gradle.kts',
     category: 'gradle',
     language: 'Kotlin DSL',
-    summary: 'Configuration Android SDK 34 (minSdk 26), signature debug stable (PKCS12), OkHttp et Coroutines.',
+    summary: 'Configuration Android SDK 34 (minSdk 26), signature release via Secrets GitHub, OkHttp et Coroutines.',
     content: appBuildGradle,
-  },
-  {
-    path: 'app/debug.keystore.b64',
-    category: 'gradle',
-    language: 'Base64',
-    summary: 'Certificat de signature debug fixe (encodé texte) pour permettre les mises à jour sans désinstallation.',
-    content: debugKeystoreB64,
   },
   {
     path: 'gradle.properties',

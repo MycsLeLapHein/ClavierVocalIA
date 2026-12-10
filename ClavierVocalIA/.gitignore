@@ -10,4 +10,6 @@
 .cxx
 *.jks
 *.keystore
-!app/debug.keystore
+*.p12
+*.b64
+keystore*.txt

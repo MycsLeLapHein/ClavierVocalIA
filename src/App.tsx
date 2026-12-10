@@ -10,7 +10,7 @@ const ARCHITECTURE_SPECS = [
     index: '01',
     title: 'Compilation APK autonome sur GitHub Actions',
     detail:
-      'Workflow Ubuntu + Java 17 + Gradle 8.7 générant automatiquement app-debug.apk en artefact téléchargeable à chaque push, avec initialisation automatique du wrapper Gradle.',
+      'Workflow Ubuntu + Java 17 + Gradle 8.7 générant l'APK release signé (clé dans les Secrets GitHub) et la Release de mise à jour, avec initialisation automatique du wrapper Gradle.',
   },
   {
     index: '02',

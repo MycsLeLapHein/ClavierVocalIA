@@ -247,10 +247,10 @@ git push -u origin main`;
                 <li>
                   Vous verrez une exécution en cours (point jaune tournant) nommée{' '}
                   <strong className="font-semibold text-[#18181B]">
-                    Compiler ClavierVocalIA (APK Debug)
+                    Compiler ClavierVocalIA (APK Release)
                   </strong>
                   . Si rien n&apos;a démarré automatiquement, cliquez à gauche sur{' '}
-                  <em>Compiler ClavierVocalIA (APK Debug)</em> puis sur{' '}
+                  <em>Compiler ClavierVocalIA (APK Release)</em> puis sur{' '}
                   <strong className="font-semibold text-[#18181B]">Run workflow</strong> →{' '}
                   <strong className="font-semibold text-[#18181B]">Run workflow</strong>.
                 </li>
@@ -259,13 +259,13 @@ git push -u origin main`;
                   <strong className="font-semibold text-[#15803D]">verte</strong>. Le workflow
                   installe automatiquement Java 17, Gradle 8.7, génère{' '}
                   <span className="font-mono text-[13px]">gradle-wrapper.jar</span> si absent, et
-                  lance <span className="font-mono text-[13px]">./gradlew assembleDebug</span>.
+                  lance <span className="font-mono text-[13px]">./gradlew assembleRelease</span>.
                 </li>
                 <li>
                   Cliquez sur le titre de l&apos;exécution verte, descendez tout en bas jusqu&apos;à
                   la section <strong className="font-semibold text-[#18181B]">Artifacts</strong>, et
                   cliquez sur{' '}
-                  <strong className="font-semibold text-[#18181B]">ClavierVocalIA-debug-apk</strong>{' '}
+                  <strong className="font-semibold text-[#18181B]">ClavierVocalIA-apk</strong>{' '}
                   pour télécharger le fichier ZIP directement depuis votre téléphone Android (en vous
                   connectant à GitHub dans Chrome sur mobile) ou depuis votre PC puis transféré par
                   câble / Google Drive.
@@ -274,9 +274,9 @@ git push -u origin main`;
                   Sur votre téléphone Android, ouvrez l&apos;application{' '}
                   <strong className="font-semibold text-[#18181B]">Fichiers</strong> (ou Mes
                   fichiers) → dossier <strong className="font-semibold text-[#18181B]">Téléchargements</strong>,
-                  appuyez sur <span className="font-mono text-[13px]">ClavierVocalIA-debug-apk.zip</span>{' '}
+                  appuyez sur <span className="font-mono text-[13px]">ClavierVocalIA-apk.zip</span>{' '}
                   pour l&apos;extraire, puis appuyez sur{' '}
-                  <span className="font-mono text-[13px]">app-debug.apk</span>.
+                  <span className="font-mono text-[13px]">ClavierVocalIA.apk</span>.
                 </li>
                 <li>
                   <strong className="font-semibold text-[#18181B]">
