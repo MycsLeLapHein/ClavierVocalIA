@@ -10,6 +10,12 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -35,10 +41,29 @@ object GeminiFormatter {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
+        // L'envoi de l'audio (base64) sur réseau mobile et son traitement par Gemini
+        // peuvent dépasser 25 s : des délais trop courts étaient affichés à tort
+        // comme « Hors connexion ».
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .callTimeout(90, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
+
+    /**
+     * Traduit une erreur réseau en message précis. Avant, toute IOException
+     * (délai dépassé, erreur SSL, coupure pendant l'envoi...) affichait
+     * « Hors connexion », même avec Internet.
+     */
+    private fun networkErrorNote(e: IOException): String = when (e) {
+        is UnknownHostException -> "Hors connexion (serveur Gemini introuvable)"
+        is SocketTimeoutException -> "Délai dépassé : Gemini a mis trop de temps à répondre, réessayez"
+        is InterruptedIOException -> "Délai dépassé : Gemini a mis trop de temps à répondre, réessayez"
+        is ConnectException, is NoRouteToHostException -> "Connexion à Gemini impossible, réessayez"
+        is SSLException -> "Erreur de connexion sécurisée (SSL) : vérifiez la date/heure du téléphone"
+        else -> "Erreur réseau : ${e.javaClass.simpleName}"
+    }
 
     data class FormatResult(
         val text: String,
@@ -128,11 +153,11 @@ object GeminiFormatter {
                 formattedByAi = false,
                 note = "Modèle indisponible (${lastErrorCode ?: 404})"
             )
-        } catch (_: IOException) {
+        } catch (e: IOException) {
             FormatResult(
                 text = "",
                 formattedByAi = false,
-                note = "Hors connexion"
+                note = networkErrorNote(e)
             )
         } catch (_: Exception) {
             FormatResult(
@@ -210,11 +235,11 @@ object GeminiFormatter {
                     formattedByAi = false,
                     note = "Modèle indisponible (${lastErrorCode ?: 404})"
                 )
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 FormatResult(
                     text = capitalizeFallback(cleanedRaw),
                     formattedByAi = false,
-                    note = "Hors connexion"
+                    note = networkErrorNote(e)
                 )
             } catch (_: Exception) {
                 FormatResult(
@@ -283,10 +308,10 @@ object GeminiFormatter {
                     success = false,
                     message = "Erreur HTTP $lastCode${if (lastDetail != null) " : $lastDetail" else ""}."
                 )
-            } catch (_: IOException) {
+            } catch (e: IOException) {
                 ApiTestResult(
                     success = false,
-                    message = "Impossible de joindre Google Gemini. Vérifiez votre connexion Internet."
+                    message = "Impossible de joindre Google Gemini : ${networkErrorNote(e)}."
                 )
             } catch (e: Exception) {
                 ApiTestResult(
