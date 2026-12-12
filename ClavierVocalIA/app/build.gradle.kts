@@ -11,8 +11,8 @@ android {
         applicationId = "com.claviervocalia.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.1.0"
+        versionCode = 12
+        versionName = "1.1.1"
     }
 
     // Signature de l'APK release : la clé n'est JAMAIS dans le dépôt.
